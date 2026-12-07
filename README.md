@@ -55,8 +55,8 @@ Link laporan :
 
 Link Vercel :
 [https://vteki-cri-capstone-staging.vercel.app/]
-1. marketing. 
-Username : marketing.demo@example.com 
+1. marketing
+Username : marketing.demo@example.com
 Password :zgr3RRKqXzQaIn_d
 2. crm        
 Username : crm.demo@example.com           
