@@ -53,6 +53,23 @@ Open localhost
 Link laporan :
 [https://docs.google.com/document/d/1TVI8qyKngcL81dKe-nGRqCfxoaUcXAbCgF9KwW8oTBg/edit?usp=sharing]
 
+Link Vercel :
+[https://vteki-cri-capstone-staging.vercel.app/]
+1. marketing. 
+Username : marketing.demo@example.com 
+Password :zgr3RRKqXzQaIn_d
+
+2. crm        
+Username : crm.demo@example.com           
+Password :DmlaPynlBAMuJP5g
+
+3. sales      
+Username : sales.demo@example.com         
+Password : DaM62qJAyK5Zh9eD
+
+4. product    
+Username : product.demo@example.com       
+Password : 0RDR0nqQl8iKq2Qp 
 
 ## Nama Kelompok
 
