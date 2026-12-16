@@ -280,6 +280,28 @@ def get_campaign_revenue(date_range: DateRange) -> dict[str, Any]:
         date_range=date_range,
     )
     totals = rows[0]
+    from services.insights_service import campaign_attribution
+
+    try:
+        attribution = campaign_attribution(date_range.start_date, date_range.end_date)
+    except Exception:  # campaign_history missing or incompatible
+        attribution = {"campaigns": []}
+    if attribution["campaigns"]:
+        overall = float(totals["overall_completed_revenue"] or 0)
+        data = {
+            "attribution_available": True,
+            "method": attribution["method"],
+            "overall_revenue": totals["overall_completed_revenue"],
+            "overall_completed_transactions": totals["overall_completed_transactions"],
+            "overall_transacting_customers": totals["overall_transacting_customers"],
+            "attributed_revenue": attribution["attributed_revenue"],
+            "attributed_transactions": attribution["attributed_transactions"],
+            "attributed_customers": attribution["attributed_customers"],
+            "average_revenue_per_campaign": attribution["average_revenue_per_campaign"],
+            "revenue_contribution_pct": attribution["attributed_revenue"] / overall if overall else None,
+            "campaigns": attribution["campaigns"],
+        }
+        return response(data, attribution["method"])
     data = {
         "attribution_available": False,
         "reason": CAMPAIGN_ATTRIBUTION_REASON,
@@ -312,185 +334,108 @@ def get_audience_segment_rows(date_range: DateRange) -> list[dict[str, Any]]:
     return query_rows(query, [date_range.end_date])
 
 
+LIFECYCLE_SEGMENT_TEXT = [
+    # same stages as CRM Customer Lifecycle (lifecycle_rules.json, legacy labels from load_to_duckdb.py)
+    ("New Customers", "Transaksi pertama < 60 hari lalu (atau belum bertransaksi).",
+     "First purchase < 60 days ago (or no purchase yet)."),
+    ("Loyal Customers", "Aktif (≤ 90 hari) dengan segmen RFM Champions atau Loyal.",
+     "Active (≤ 90 days) with RFM segment Champions or Loyal."),
+    ("Active Customers", "Transaksi terakhir ≤ 90 hari lalu.", "Last purchase ≤ 90 days ago."),
+    ("Reactivated Customers", "Kembali belanja setelah jeda > 180 hari, transaksi kembali ≤ 90 hari lalu.",
+     "Came back after a gap > 180 days, return purchase ≤ 90 days ago."),
+    ("At Risk Customers", "Transaksi terakhir 91–180 hari lalu.", "Last purchase 91–180 days ago."),
+    ("Dormant Customers", "Tidak bertransaksi > 180 hari.", "No purchase for > 180 days."),
+]
+
+
 def get_audience_segments(date_range: DateRange) -> dict[str, Any]:
-    rows = get_audience_segment_rows(date_range)
-    total_customers = len(rows)
-    monetary_threshold = (
-        rows[0]["minimum_loyal_monetary_value"] if rows else None
-    )
-    segment_counts = {
-        rule["segment"]: 0
-        for rule in AUDIENCE_SEGMENT_RULES
-    }
-    membership_counts: dict[tuple[str, str | None, str | None], int] = {}
-    branch_counts: dict[tuple[str, str | None, str | None, str], int] = {}
-    for row in rows:
-        segment = row["segment"]
-        segment_counts[segment] += 1
+    """Lifecycle audience = the CRM lifecycle (lifecycle_rules.json), so Marketing and CRM show the
+    same counts. The pipeline scores one snapshot, so the date range does not change it."""
+    from services import insights_service
 
-        membership_key = (
-            segment,
-            row["membership_tier"],
-            row["membership_status"],
-        )
-        membership_counts[membership_key] = (
-            membership_counts.get(membership_key, 0) + 1
-        )
-
-        branch_label = row["branch_name"] or (
-            "Unmapped branch" if row["branch_id"] else "Unassigned"
-        )
-        branch_key = (
-            segment,
-            row["branch_id"],
-            row["branch_name"],
-            branch_label,
-        )
-        branch_counts[branch_key] = branch_counts.get(branch_key, 0) + 1
-
-    segment_priority = {
-        rule["segment"]: rule["priority"]
-        for rule in AUDIENCE_SEGMENT_RULES
-    }
-    segments = [
-        {
-            "segment": rule["segment"],
-            "customer_count": segment_counts[rule["segment"]],
-            "customer_share": (
-                segment_counts[rule["segment"]] / total_customers
-                if total_customers
-                else 0
-            ),
-        }
-        for rule in AUDIENCE_SEGMENT_RULES
-    ]
-    membership_distribution = [
-        {
-            "segment": segment,
-            "membership_tier": membership_tier,
-            "membership_status": membership_status,
-            "customer_count": customer_count,
-        }
-        for (
-            segment,
-            membership_tier,
-            membership_status,
-        ), customer_count in sorted(
-            membership_counts.items(),
-            key=lambda item: (
-                segment_priority[item[0][0]],
-                item[0][1] or "",
-                item[0][2] or "",
-            ),
-        )
-    ]
-    branch_distribution = [
-        {
-            "segment": segment,
-            "branch_id": branch_id,
-            "branch_name": branch_name,
-            "branch_label": branch_label,
-            "customer_count": customer_count,
-        }
-        for (
-            segment,
-            branch_id,
-            branch_name,
-            branch_label,
-        ), customer_count in sorted(
-            branch_counts.items(),
-            key=lambda item: (
-                segment_priority[item[0][0]],
-                item[0][3],
-                item[0][1] or "",
-            ),
-        )
-    ]
+    rows = insights_service._rows("""
+        SELECT e.lifecycle_status AS segment, e.membership_tier,
+               CASE WHEN e.membership_days_left IS NULL OR e.membership_days_left < 0 THEN 'Inactive'
+                    ELSE 'Active' END AS membership_status,
+               lb.branch_id, b.branch_name, count(*) AS customer_count
+        FROM enriched e
+        LEFT JOIN (
+            SELECT coalesce(i.primary_id, t.customer_id) AS customer_id, t.branch_id
+            FROM transactions t LEFT JOIN idmap i ON i.crm_customer_id = t.customer_id
+            WHERE t.status = 'Completed'
+            QUALIFY row_number() OVER (PARTITION BY coalesce(i.primary_id, t.customer_id)
+                                       ORDER BY t.transaction_date DESC, t.transaction_id DESC) = 1
+        ) lb ON lb.customer_id = e.customer_id
+        LEFT JOIN branches b ON b.branch_id = lb.branch_id
+        GROUP BY ALL""")
+    total_customers = sum(int(r["customer_count"]) for r in rows)
+    order = {name: i for i, (name, *_rest) in enumerate(LIFECYCLE_SEGMENT_TEXT)}
+    counts: dict[str, int] = {}
+    membership: dict[tuple, int] = {}
+    branch: dict[tuple, int] = {}
+    for r in rows:
+        n = int(r["customer_count"])
+        counts[r["segment"]] = counts.get(r["segment"], 0) + n
+        key = (r["segment"], r["membership_tier"], r["membership_status"])
+        membership[key] = membership.get(key, 0) + n
+        label = r["branch_name"] or ("Unmapped branch" if r["branch_id"] else "Unassigned")
+        bkey = (r["segment"], r["branch_id"], r["branch_name"], label)
+        branch[bkey] = branch.get(bkey, 0) + n
+    names = sorted(counts, key=lambda s: order.get(s, 99))
+    segments = [{"segment": s, "customer_count": counts[s],
+                 "customer_share": counts[s] / total_customers if total_customers else 0} for s in names]
+    rules = [{"segment": name, "priority": i + 1, "definition_id": text_id, "definition_en": text_en}
+             for i, (name, text_id, text_en) in enumerate(LIFECYCLE_SEGMENT_TEXT)]
     data = {
         "total_customers": total_customers,
-        "as_of_date": rows[0]["as_of_date"] if rows else date_range.end_date,
+        "as_of_date": insights_service._cutoff(),
         "segments": segments,
-        "membership_distribution_by_segment": membership_distribution,
-        "branch_distribution_by_segment": branch_distribution,
-        "segment_rules": AUDIENCE_SEGMENT_RULES,
-        "parameters": {
-            "new_customer_window_days": 30,
-            "active_recency_days": 90,
-            "dormant_recency_days": 180,
-            "reactivation_gap_days": 180,
-            "minimum_loyal_completed_transactions": 3,
-            "loyal_monetary_threshold": monetary_threshold,
-            "loyal_monetary_threshold_basis": (
-                "Median positive monetary value in this customer snapshot."
-            ),
-            "transaction_basis": "Distinct transactions with status='Completed'.",
-            "date_filter_basis": (
-                "Snapshot as of end_date when supplied; otherwise latest "
-                "completed transaction date."
-            ),
-        },
-        "definitions_note": (
-            "These are transparent descriptive reporting rules, not an "
-            "approved CRM lifecycle model or a replacement for stored churn predictions."
-        ),
-        "definitions_note_id": (
-            "Aturan deskriptif ini transparan, bukan model lifecycle CRM yang "
-            "telah disetujui dan bukan pengganti prediksi churn tersimpan."
-        ),
+        "membership_distribution_by_segment": [
+            {"segment": k[0], "membership_tier": k[1], "membership_status": k[2], "customer_count": v}
+            for k, v in sorted(membership.items(), key=lambda kv: (order.get(kv[0][0], 99), kv[0][1] or "", kv[0][2]))],
+        "branch_distribution_by_segment": [
+            {"segment": k[0], "branch_id": k[1], "branch_name": k[2], "branch_label": k[3], "customer_count": v}
+            for k, v in sorted(branch.items(), key=lambda kv: (order.get(kv[0][0], 99), kv[0][3]))],
+        "segment_rules": rules,
+        "parameters": {"source": "lifecycle_rules.json (pipeline lifecycle.py), sama dengan CRM Customer Lifecycle",
+                       "date_filter_basis": "Snapshot model per tanggal prediksi; filter tanggal tidak mengubahnya."},
+        "definitions_note": "Same lifecycle stages as the CRM Customer Lifecycle page (lifecycle_rules.json).",
+        "definitions_note_id": "Stage lifecycle sama dengan halaman CRM Customer Lifecycle (lifecycle_rules.json).",
     }
-    message = (
-        "Each CRM customer is assigned to exactly one prioritized segment."
-        if total_customers
-        else "No CRM customer records are available for this snapshot."
-    )
-    return response(
-        data,
-        message,
-        status="OK" if total_customers else "PARTIAL",
-    )
+    return response(data, "Lifecycle audience from the pipeline lifecycle stages (same as CRM).",
+                    status="OK" if total_customers else "PARTIAL")
 
 
 def get_audience_analytics(date_range: DateRange) -> dict[str, Any]:
+    """Audience views on the same definitions CRM uses: lifecycle (lifecycle_rules.json), RFM segment
+    (rfm_rules.json), CLV tier (clv_rules.json) and churn band (churn_model.json)."""
+    from services import insights_service
+    from services.model_bands import LABEL_ID, order_high_to_low, rule_text
+
     lifecycle = get_audience_segments(date_range)["data"]
-    clv_distribution = run_section(
-        "marketing.sql",
-        "Stored CLV quintile distribution",
-    )
-    rfm_distribution = run_section(
-        "marketing.sql",
-        "RFM score distribution",
-    )
-    churn_distribution = run_section(
-        "crm.sql",
-        "Churn prediction class distribution",
-    )
-
-    largest_lifecycle_segment = (
-        max(
-            lifecycle["segments"],
-            key=lambda segment: segment["customer_count"],
-            default=None,
-        )
-        if lifecycle["total_customers"]
-        else None
-    )
-    highest_clv_quintile = next(
-        (
-            quintile
-            for quintile in clv_distribution
-            if quintile["quintile"] == 5 and quintile["customer_count"] > 0
-        ),
-        None,
-    )
-    total_scored_customers = sum(
-        row["customers"] for row in churn_distribution
-    )
-    predicted_churn_customers = sum(
-        row["customers"]
-        for row in churn_distribution
-        if row["churn_pred"] == 1
-    )
-
+    clv_tiers = insights_service._rows("""
+        SELECT clv_tier AS label, count(*) AS customer_count, avg(clv) AS average_clv,
+               min(clv) AS minimum_clv, max(clv) AS maximum_clv,
+               count(*) * 1.0 / sum(count(*)) OVER () AS customer_share
+        FROM enriched GROUP BY 1""")
+    tier_order = {"Platinum": 0, "Gold": 1, "Silver": 2, "Bronze": 3, "Insufficient History": 4}
+    clv_tiers.sort(key=lambda r: tier_order.get(r["label"], 9))
+    rfm = insights_service._rows("""
+        SELECT rfm_segment, count(*) AS customer_count, avg(clv) AS average_clv,
+               count(*) * 1.0 / sum(count(*)) OVER () AS customer_share
+        FROM enriched GROUP BY 1 ORDER BY customer_count DESC""")
+    bands = insights_service._rows("""
+        SELECT coalesce(churn_risk_band, 'NOT_SCORED') AS band, count(*) AS customers,
+               avg(churn_prob) AS avg_churn_prob
+        FROM enriched GROUP BY 1""")
+    band_order = {b: i for i, b in enumerate(order_high_to_low() + ["NOT_SCORED"])}
+    bands.sort(key=lambda r: band_order.get(r["band"], 9))
+    for b in bands:
+        b["label_id"] = LABEL_ID.get(b["band"], "Tidak diskor (> 180 hari)")
+    scored = sum(b["customers"] for b in bands if b["band"] != "NOT_SCORED")
+    very_high = next((b["customers"] for b in bands if b["band"] == "VERY_HIGH"), 0)
+    largest = max(lifecycle["segments"], key=lambda s: s["customer_count"], default=None)
+    top_tier = clv_tiers[0] if clv_tiers else None
     data = {
         "as_of_date": lifecycle["as_of_date"],
         "customer_lifecycle_distribution": lifecycle["segments"],
@@ -498,65 +443,25 @@ def get_audience_analytics(date_range: DateRange) -> dict[str, Any]:
         "lifecycle_rules": lifecycle["segment_rules"],
         "lifecycle_definition_note": lifecycle["definitions_note"],
         "lifecycle_definition_note_id": lifecycle["definitions_note_id"],
-        "customer_value_distribution": clv_distribution,
-        "customer_value_definition_note": (
-            "Stored CLV values are divided into five equal-count statistical "
-            "rank groups; these are not approved business value tiers."
-        ),
-        "customer_value_definition_note_id": (
-            "Nilai CLV tersimpan dibagi menjadi lima kelompok peringkat "
-            "statistik dengan jumlah pelanggan seimbang; ini bukan tier nilai "
-            "bisnis yang telah disetujui."
-        ),
-        "rfm_score_distribution": rfm_distribution,
-        "rfm_definition_note": (
-            "R, F, and M are ranked into quintiles from stored churn features. "
-            "Recency is reversed; frequency and monetary increase with score. "
-            "The displayed score is the sum (3-15), not a named business segment."
-        ),
-        "rfm_definition_note_id": (
-            "R, F, dan M diberi peringkat kuintil dari fitur churn tersimpan. "
-            "Recency dibalik; frequency dan monetary meningkat searah skor. "
-            "Skor yang ditampilkan adalah jumlah peringkat (3-15), bukan nama "
-            "segmen bisnis."
-        ),
+        "customer_value_distribution": clv_tiers,
+        "customer_value_definition_note": "CLV tiers from clv_rules.json (same as CRM CLV & Profitability).",
+        "customer_value_definition_note_id": "Tier CLV dari clv_rules.json (sama dengan halaman CRM CLV & Profitability).",
+        "rfm_segment_distribution": rfm,
+        "rfm_definition_note": "RFM segments from rfm_rules.json (same as CRM Customer Segmentation).",
+        "rfm_definition_note_id": "Segmen RFM dari rfm_rules.json (sama dengan halaman CRM Customer Segmentation).",
+        "churn_band_distribution": bands,
+        "churn_band_rule": rule_text(),
         "insights": {
-            "largest_lifecycle_segment": largest_lifecycle_segment,
-            "highest_clv_quintile": highest_clv_quintile,
-            "predicted_churn_class_1": {
-                "customer_count": predicted_churn_customers,
-                "customer_share": (
-                    predicted_churn_customers / total_scored_customers
-                    if total_scored_customers
-                    else 0
-                ),
-                "total_scored_customers": total_scored_customers,
-            },
+            "largest_lifecycle_segment": largest,
+            "highest_clv_tier": top_tier,
+            "very_high_churn": {"customer_count": very_high,
+                                "customer_share": very_high / scored if scored else 0,
+                                "total_scored_customers": scored},
         },
-        "source_tables": [
-            "crm_customers",
-            "transactions",
-            "membership_history",
-            "dataset_churn_predicted",
-            "hasil_clv_per_pelanggan",
-            "dataset_churn_features",
-        ],
-        "date_filter_basis": (
-            "The lifecycle snapshot uses end_date when supplied. Stored CLV "
-            "and RFM feature distributions are the existing source snapshots "
-            "and are not recalculated or filtered by transaction period."
-        ),
+        "source_tables": ["lifecycle_results", "rfm_results", "clv_results", "churn_predictions (hasil.duckdb)"],
+        "date_filter_basis": "Model outputs are one snapshot (prediction date); the date filter does not change them.",
     }
-    has_data = bool(
-        lifecycle["total_customers"]
-        or any(row["customer_count"] for row in clv_distribution)
-        or any(row["customer_count"] for row in rfm_distribution)
-    )
-    return response(
-        data,
-        "Audience distributions use observed customer, stored CLV, and stored RFM-feature data.",
-        status="OK" if has_data else "PARTIAL",
-    )
+    return response(data, "Audience distributions on the CRM definitions (lifecycle, RFM segment, CLV tier, churn band).")
 
 
 def get_branch_intelligence() -> dict[str, Any]:

@@ -1,0 +1,22 @@
+[
+  {
+    "email": "marketing.demo@example.com",
+    "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$kLgkzPziW/Wl6ix67pPeHQ$eiYvqZaW76pBcd4TMfCcQuU7x2w+zcmDukDLhgFUmXc",
+    "default_role": "marketing"
+  },
+  {
+    "email": "crm.demo@example.com",
+    "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$WvRLbetz5pNBSiaNhm+Ljw$sUPPcgGtQQVImKv6H1ePL5CAXjektamY0s1zEb5Ey/g",
+    "default_role": "crm"
+  },
+  {
+    "email": "sales.demo@example.com",
+    "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$YiG85n2kzdDYt7tSN4wvhg$AQUMGVYsNS2NPFiLSwjiQbMapA+098WpxxowpMFOmn8",
+    "default_role": "sales"
+  },
+  {
+    "email": "product.demo@example.com",
+    "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$B1Y8KEw/UpHXBtd8gnem6A$NHBA9VsQfbUtJtd7ncU0XaBtHCSr/PXIUvRhkfP6jZU",
+    "default_role": "product"
+  }
+]

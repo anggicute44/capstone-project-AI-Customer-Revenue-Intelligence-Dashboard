@@ -6,7 +6,14 @@ from getpass import getpass
 from argon2 import PasswordHasher
 from pydantic import EmailStr, TypeAdapter, ValidationError
 
-from auth_store import ROLES, create_user, initialize_auth_store, set_user_active, set_user_role
+from auth_store import (
+    ROLES,
+    create_user,
+    initialize_auth_store,
+    set_user_active,
+    set_user_role,
+    set_user_roles,
+)
 
 _email_adapter = TypeAdapter(EmailStr)
 _password_hasher = PasswordHasher()
@@ -30,6 +37,22 @@ def _build_parser() -> argparse.ArgumentParser:
     change_role = commands.add_parser("set-role", help="Change a registered account role")
     change_role.add_argument("--email", required=True, type=_validated_email)
     change_role.add_argument("--role", required=True, choices=sorted(ROLES))
+
+    change_roles = commands.add_parser(
+        "set-roles",
+        help="Assign multiple dashboard roles to a registered account",
+    )
+    change_roles.add_argument("--email", required=True, type=_validated_email)
+    change_roles.add_argument(
+        "--roles",
+        required=True,
+        nargs="+",
+        choices=sorted(ROLES),
+    )
+    change_roles.add_argument(
+        "--default-role",
+        choices=sorted(ROLES),
+    )
 
     for action in ("disable", "enable"):
         account_action = commands.add_parser(action)
@@ -66,6 +89,21 @@ def main() -> None:
     if arguments.command == "set-role":
         changed = set_user_role(user.user_id, arguments.role)
         action = f"Assigned role {arguments.role} to {user.email}."
+    elif arguments.command == "set-roles":
+        default_role = arguments.default_role or (
+            user.role
+            if user.role in arguments.roles
+            else arguments.roles[0]
+        )
+        if default_role not in arguments.roles:
+            raise SystemExit("The default role must be included in --roles.")
+        changed = set_user_roles(
+            user.user_id,
+            arguments.roles,
+            default_role=default_role,
+        )
+        roles = ", ".join(arguments.roles)
+        action = f"Assigned roles {roles} to {user.email}."
     else:
         is_active = arguments.command == "enable"
         changed = set_user_active(user.user_id, is_active)

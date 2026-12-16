@@ -256,6 +256,73 @@ def get_summary(date_range: DateRange) -> dict[str, Any]:
     )
 
 
+# ------------------------------------------------------------------ shared rules for Sales recommendations
+
+def _blocked_products() -> list[str]:
+    """Items the Product team made unavailable (inactive / out of stock): never recommended
+    (product-eligibility-v1, the same rule Customer 360 and Marketing's offer list use)."""
+    from services.product_catalog_service import catalog
+
+    return [i["item_id"] for i in catalog(search=None, item_type=None)["data"]["items"] if not i["recommendable"]]
+
+
+def _identity_prefix() -> str:
+    """CTEs that move every merged Golden ID's transactions onto its primary CRM ID (from the
+    identity-review rescore), so Sales sees one customer with the combined history."""
+    from services import insights_service
+
+    return (f"WITH rescore AS ({insights_service._overlay_sql()}),\n"
+            "idmap AS (SELECT crm_customer_id, primary_id FROM rescore),\n"
+            "tx AS (SELECT t.* REPLACE (coalesce(i.primary_id, t.customer_id) AS customer_id)\n"
+            "       FROM transactions t LEFT JOIN idmap i ON i.crm_customer_id = t.customer_id),\n")
+
+
+def _with_identity(sql: str) -> str:
+    body = sql.strip()
+    assert body.startswith("WITH ")
+    body = body[len("WITH "):]
+    body = body.replace("FROM transactions t\n", "FROM tx t\n").replace("FROM transactions\n", "FROM tx\n")
+    return _identity_prefix() + body
+
+
+def _apply_rescored_clv(items: list[dict[str, Any]]) -> None:
+    """Opportunity rows of a merged Golden ID show the rescored CLV and the Golden ID."""
+    from golden_ids import get_golden_customer_id_map
+    from services import rescore_service
+
+    if not items:
+        return
+    goldens = get_golden_customer_id_map(sorted({i["customer_id"] for i in items}))
+    try:
+        rescored = rescore_service.latest(sorted(set(goldens.values())))
+    except Exception:
+        rescored = {}
+    for item in items:
+        item["golden_customer_id"] = goldens.get(item["customer_id"])
+        r = rescored.get(item["golden_customer_id"])
+        if r is not None:
+            item["stored_clv"] = (r["clv"] or {}).get("clv_total")
+            item["linked_customer_ids"] = r["crm_customer_ids"]
+
+
+def _primary_customer(customer_id: str) -> tuple[str, str | None, list[str], dict[str, Any] | None]:
+    """(primary CRM ID, Golden ID, linked CRM IDs, latest rescore) for a CRM ID or Golden ID."""
+    from golden_ids import crm_customers_for_golden_id, get_golden_customer_id_map
+    from services import rescore_service
+
+    golden = customer_id if customer_id.upper().startswith(("GLD", "PRV")) \
+        else get_golden_customer_id_map([customer_id]).get(customer_id)
+    ids = crm_customers_for_golden_id(golden) if golden else []
+    if not ids:
+        return customer_id, golden, [customer_id], None
+    try:
+        rescore = rescore_service.latest([golden]).get(golden)
+    except Exception:
+        rescore = None
+    primary = rescore["crm_customer_ids"][0] if rescore else (customer_id if customer_id in ids else ids[0])
+    return primary, golden, (rescore["crm_customer_ids"] if rescore else [primary]), rescore
+
+
 def get_opportunities(
     *,
     membership_tier: str | None,
@@ -277,6 +344,7 @@ def get_opportunities(
         else ""
     )
 
+    blocked = _blocked_products()
     cross_sell_sql = """
         WITH transaction_products AS (
             SELECT DISTINCT t.transaction_id, t.customer_id, i.item_code AS product_id
@@ -311,6 +379,7 @@ def get_opportunities(
             JOIN product_counts ON product_counts.product_id = pair_counts.product_id_a
             JOIN products product_a ON product_a.product_id = pair_counts.product_id_a
             JOIN products product_b ON product_b.product_id = pair_counts.product_id_b
+            WHERE NOT list_contains(?::VARCHAR[], pair_counts.product_id_b)
             QUALIFY row_number() OVER (
                 ORDER BY pair_counts.co_purchase_transactions DESC,
                          confidence DESC, pair_counts.product_id_a,
@@ -352,7 +421,8 @@ def get_opportunities(
             JOIN latest_branch USING (customer_id)
             LEFT JOIN hasil_clv_per_pelanggan clv USING (customer_id)
             CROSS JOIN chosen_pair
-            WHERE EXISTS (
+            WHERE c.customer_id NOT IN (SELECT crm_customer_id FROM idmap WHERE crm_customer_id <> primary_id)
+              AND EXISTS (
                 SELECT 1 FROM transaction_products tp
                 WHERE tp.customer_id = c.customer_id
                   AND tp.product_id = chosen_pair.product_id_a
@@ -373,8 +443,8 @@ def get_opportunities(
         LIMIT ? OFFSET ?
     """
     cross_sell_rows = query_rows(
-        cross_sell_sql,
-        [*customer_parameters, limit, offset],
+        _with_identity(cross_sell_sql),
+        [blocked, *customer_parameters, limit, offset],
     )
 
     upsell_sql = """
@@ -434,11 +504,13 @@ def get_opportunities(
             JOIN customer_spend USING (customer_id)
             JOIN latest_branch USING (customer_id)
             LEFT JOIN hasil_clv_per_pelanggan clv USING (customer_id)
-            WHERE NOT EXISTS (
+            WHERE c.customer_id NOT IN (SELECT crm_customer_id FROM idmap WHERE crm_customer_id <> primary_id)
+              AND NOT EXISTS (
                 SELECT 1 FROM customer_products owned
                 WHERE owned.customer_id = cp.customer_id
                   AND owned.product_id = target.product_id
             )
+              AND NOT list_contains(?::VARCHAR[], target.product_id)
             QUALIFY row_number() OVER (
                 PARTITION BY c.customer_id
                 ORDER BY target.price - purchased.price,
@@ -456,21 +528,22 @@ def get_opportunities(
         LIMIT ? OFFSET ?
     """
     upsell_rows = query_rows(
-        upsell_sql,
-        [*customer_parameters, limit, offset],
+        _with_identity(upsell_sql),
+        [blocked, *customer_parameters, limit, offset],
     )
+    _apply_rescored_clv(cross_sell_rows + upsell_rows)
 
     return response(
         {
             "cross_sell": {
                 "total": cross_sell_rows[0]["total_count"] if cross_sell_rows else 0,
                 "items": cross_sell_rows,
-                "method": "Customers who purchased the strongest observed directional co-purchase product pair's first product, but not its second.",
+                "method": "Customers who purchased the strongest observed directional co-purchase product pair's first product, but not its second. Only items Product keeps active and available are recommended.",
             },
             "upsell": {
                 "total": upsell_rows[0]["total_count"] if upsell_rows else 0,
                 "items": upsell_rows,
-                "method": "Customers who purchased a product and have not purchased a higher-priced, actually sold product in the same category.",
+                "method": "Customers who purchased a product and have not purchased a higher-priced, actually sold product in the same category. Only items Product keeps active and available are recommended.",
             },
         },
         "Observed transaction patterns are opportunity candidates only, not validated eligibility or purchase predictions.",
@@ -486,8 +559,11 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
             status="PARTIAL",
         )
 
+    requested = customer_id
+    customer_id, golden, linked, rescore = _primary_customer(customer_id)
+    blocked = _blocked_products()
     customer_rows = query_rows(
-        """
+        _with_identity("""
         WITH customer_spend AS (
             SELECT customer_id,
                    count(DISTINCT transaction_id) AS completed_transactions,
@@ -508,19 +584,24 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
         LEFT JOIN customer_spend spend USING (customer_id)
         LEFT JOIN hasil_clv_per_pelanggan clv USING (customer_id)
         WHERE c.customer_id = ?
-        """,
+        """),
         [customer_id],
     )
     if not customer_rows:
         raise HTTPException(status_code=404, detail="Customer not found.")
 
     customer = customer_rows[0]
+    customer.update({"golden_customer_id": golden, "linked_customer_ids": linked, "requested_id": requested})
+    if rescore is not None:
+        customer["stored_clv"] = (rescore["clv"] or {}).get("clv_total")
+        customer["clv_source"] = "skor ulang Golden ID"
     purchase_history = query_rows(
-        """
+        _identity_prefix() + """
+        _unused AS (SELECT 1)
         SELECT p.product_name,
                sum(i.quantity) AS units_purchased,
                sum(i.subtotal) AS historical_item_subtotal
-        FROM transactions t
+        FROM tx t
         JOIN transaction_items i USING (transaction_id)
         JOIN products p ON p.product_id = i.item_code
         WHERE t.status = 'Completed'
@@ -534,7 +615,7 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
     )
 
     cross_sell_rows = query_rows(
-        """
+        _with_identity("""
         WITH transaction_products AS (
             SELECT DISTINCT t.transaction_id, t.customer_id, i.item_code AS product_id
             FROM transactions t
@@ -580,15 +661,16 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
             SELECT 1 FROM customer_products owned_target
             WHERE owned_target.product_id = pair_counts.product_id_b
         )
+          AND NOT list_contains(?::VARCHAR[], pair_counts.product_id_b)
         ORDER BY pair_counts.co_purchase_transactions DESC,
                  confidence DESC, target.product_name
         LIMIT 3
-        """,
-        [customer_id],
+        """),
+        [customer_id, blocked],
     )
 
     upsell_rows = query_rows(
-        """
+        _with_identity("""
         WITH customer_products AS (
             SELECT DISTINCT i.item_code AS product_id
             FROM transactions t
@@ -623,6 +705,7 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
               SELECT 1 FROM customer_products owned_target
               WHERE owned_target.product_id = target.product_id
           )
+          AND NOT list_contains(?::VARCHAR[], target.product_id)
         QUALIFY row_number() OVER (
             PARTITION BY target.product_id
             ORDER BY purchased.price DESC, purchased.product_name
@@ -630,8 +713,8 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
         ORDER BY product_sales.target_completed_transactions DESC,
                  target.price - purchased.price, target.product_name
         LIMIT 3
-        """,
-        [customer_id],
+        """),
+        [customer_id, blocked],
     )
 
     recommendations: list[dict[str, Any]] = []
@@ -641,7 +724,7 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
                 "recommendation_type": "Cross-sell",
                 "recommended_product": row["recommended_product"],
                 "recommendation_score": None,
-                "product_eligibility": None,
+                "product_eligibility": "ELIGIBLE (aktif & tersedia)",
                 "reason": {
                     "based_on_product": row["based_on_product"],
                     "co_purchase_transactions": row["co_purchase_transactions"],
@@ -663,7 +746,7 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
                 "recommendation_type": "Upsell",
                 "recommended_product": row["recommended_product"],
                 "recommendation_score": None,
-                "product_eligibility": None,
+                "product_eligibility": "ELIGIBLE (aktif & tersedia)",
                 "reason": {
                     "based_on_product": row["based_on_product"],
                     "recommended_category": row["recommended_category"],
@@ -688,7 +771,9 @@ def get_next_best_offer(customer_id: str | None) -> dict[str, Any]:
             "purchase_history": purchase_history,
             "recommendations": recommendations,
             "score_status": "UNAVAILABLE",
-            "eligibility_status": "UNAVAILABLE",
+            "eligibility_status": "AVAILABLE",
+            "eligibility_rule": "product-eligibility-v1: hanya item aktif & tersedia (diatur tim Product)",
+            "excluded_by_product": len(blocked),
         },
         "Candidates use observed co-purchases and same-category higher-priced product sales; they are not validated scores, eligibility decisions, or purchase predictions.",
         status="PARTIAL",

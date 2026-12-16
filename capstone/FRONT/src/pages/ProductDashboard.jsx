@@ -331,7 +331,6 @@ export function ProductPerformance({ language = "English" }) {
     { ...metric("TOTAL PRODUCT UNITS SOLD", ShoppingCart, "Jumlah quantity item produk.", "Sum of product item quantities."), value: performance.loading ? undefined : formatCount(totalUnits), loading: performance.loading },
     { ...metric("PRODUCT ITEM REVENUE", CircleDollarSign, "Subtotal item produk; bukan revenue transaksi final.", "Product item subtotal; not final transaction revenue."), value: performance.loading ? undefined : formatCurrency(totalRevenue), loading: performance.loading },
     { ...metric("PRODUCTS WITH SALES", Package, "Jumlah produk dengan baris penjualan pada periode.", "Products with sales rows in the selected period."), value: performance.loading ? undefined : formatCount(products.length), loading: performance.loading },
-    { ...metric("AVERAGE SELLING VALUE", TrendingUp, "Tidak dihitung karena definisi average item belum disediakan.", "Not calculated because no average-item definition is provided."), unavailable: true },
   ];
   const panels = [
     { title: "Best Performing Products", id: "Ranking berdasarkan product_item_revenue dari transaksi completed.", en: "Ranked by product_item_revenue from completed transactions.", icon: Target, data: products.slice(0, 10), categoryKey: "product_name", series: [{ key: "product_item_revenue", name: "Product item revenue", color: "#0868B2" }] },
@@ -962,343 +961,99 @@ export function ProductAffinity({ language = "English" }) {
 
 export function ProductEligibility({ language = "English" }) {
   const isID = language === "Bahasa Indonesia";
-  const overview = useApi("/api/product/overview");
-  const mapping = useApi("/api/product/eligibility/mapping-preview");
-  const eligibility = overview.data?.product_eligibility;
-  const mappingData = mapping.data || {};
-  const products = mappingData.items || [];
-  const categories = [...new Set(products.map((product) => product.category).filter(Boolean))];
-  const schemaGroups = [
-    {
-      name: "products",
-      fields: mappingData.product_fields || [],
-      types: mappingData.field_types?.products || {},
-    },
-    {
-      name: "crm_customers",
-      fields: mappingData.customer_fields || [],
-      types: mappingData.field_types?.crm_customers || {},
-    },
-    {
-      name: "customer_consents",
-      fields: mappingData.customer_consent_fields || [],
-      types: mappingData.field_types?.customer_consents || {},
-    },
-    ...Object.entries(mappingData.intelligence_fields || {}).map(([name, fields]) => ({
-      name,
-      fields,
-      types: mappingData.field_types?.[name] || {},
-    })),
-  ];
-  const unapprovedSignalLabels = {
-    membership_history: "membership / membership_history",
-    CLV: "CLV",
-    product_active_status: isID ? "status aktif produk" : "product active status",
-    transaction_history: isID ? "riwayat transaksi" : "transaction history",
-    churn_probability: isID ? "probabilitas churn" : "churn probability",
-    customer_consent: isID ? "consent pelanggan" : "customer consent",
-  };
-  const configurationItems = isID
-    ? [
-        {
-          title: "Definisi eligibility",
-          detail:
-            "Tentukan apakah yang dinilai adalah kelayakan membeli produk atau kelayakan menerima penawaran pemasaran; keduanya memiliki konsekuensi aturan yang berbeda.",
-        },
-        {
-          title: "Aturan produk dan pelanggan",
-          detail:
-            "Tentukan kondisi spesifik per produk/kategori, field pelanggan yang boleh dipakai, operator dan ambang batasnya, serta sumber bukti yang wajib tersedia. Skema produk saat ini hanya memiliki nama, kategori, harga, dan status aktif; tidak ada atribut komposisi atau kontraindikasi.",
-        },
-        {
-          title: "Sinyal tambahan",
-          detail:
-            "Setujui satu per satu apakah membership/history, CLV, status aktif produk, transaksi terdahulu, churn, atau consent boleh menjadi faktor. Tidak ada sinyal tersebut yang otomatis menjadi aturan eligibility.",
-        },
-        {
-          title: "Tanggal evaluasi",
-          detail:
-            "Jika aturan menggunakan membership_history, tentukan tanggal acuan dan cara memilih record berdasarkan effective_date, end_date, serta is_current.",
-        },
-        {
-          title: "Makna tiga status dan data kosong",
-          detail:
-            "Konfirmasi usulan: Eligible jika semua aturan yang berlaku lolos; Not Eligible jika ada aturan eksplisit yang gagal; Unavailable jika aturan belum disetujui atau input wajib tidak tersedia.",
-        },
-        {
-          title: "Penyimpanan hasil dan alasan",
-          detail:
-            "Setujui tabel turunan customer_product_eligibility dengan customer_id, product_id, status, reason, rule_version, dan evaluated_at. Tabel sumber tetap read-only dan tidak diubah.",
-        },
-      ]
-    : [
-        {
-          title: "Eligibility definition",
-          detail:
-            "Specify whether this means product-purchase eligibility or marketing-offer eligibility; they have different business consequences.",
-        },
-        {
-          title: "Product and customer rules",
-          detail:
-            "Define exact per-product/category conditions, permitted customer fields, operators and thresholds, and required evidence. The current product schema has only name, category, price, and active status; it has no ingredient or contraindication attributes.",
-        },
-        {
-          title: "Additional signals",
-          detail:
-            "Approve individually whether membership/history, CLV, active-product status, prior transactions, churn, or consent may be factors. None is automatically an eligibility rule.",
-        },
-        {
-          title: "Evaluation date",
-          detail:
-            "If rules use membership_history, define the as-of date and how records are selected using effective_date, end_date, and is_current.",
-        },
-        {
-          title: "Three statuses and missing data",
-          detail:
-            "Confirm this proposal: Eligible when all applicable approved rules pass; Not Eligible when an explicit rule fails; Unavailable when a rule is unapproved or required input is missing.",
-        },
-        {
-          title: "Result and reason storage",
-          detail:
-            "Approve a derived customer_product_eligibility table with customer_id, product_id, status, reason, rule_version, and evaluated_at. Source tables remain read-only and unchanged.",
-        },
-      ];
+  const req = useApi("/api/product/eligibility/rules");
+  const data = req.data;
+  const T = (id, en) => (isID ? id : en);
   return (
-    <ProductPage
-      language={language}
-      title="Product Eligibility"
-      description={{
-        id: "Tinjau pelanggan dan produk berdasarkan hasil eligibility yang tersedia tanpa mengubah business rules.",
-        en: "Review customers and products using available eligibility results without changing business rules.",
-      }}
-      sources={[
-        "customer_product_eligibility (validated output)",
-        isID ? "aturan eligibility yang disetujui" : "approved eligibility rules",
-      ]}
-      sourceLabel={isID ? "Yang diperlukan untuk menampilkan hasil:" : "Required to show eligibility results:"}
-      apiConnected
-    >
-      <ApiState
-        loading={overview.loading || mapping.loading}
-        error={overview.error || mapping.error}
-        retry={() => { overview.retry(); mapping.retry(); }}
+    <div className="space-y-5">
+      <ModuleIntro
         language={language}
+        eyebrow="PRODUCT · ELIGIBILITY"
+        title={T("Eligibility Produk", "Product Eligibility")}
+        description={{
+          id: "Aturan yang menentukan item mana yang boleh direkomendasikan dan ditawarkan. Tim Product mengendalikannya lewat status aktif dan stok di Product Catalog.",
+          en: "The rule that decides which items may be recommended and offered. Product controls it through active status and stock in the Product Catalog.",
+        }}
       />
-      {eligibility && (
-        <section className="rounded-xl border border-[#E3E8EF] bg-white p-5 shadow-sm">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#FFF4E5] text-[#A15C00]">
-              <Info size={19} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-semibold text-[#011D3F]">
-                  {eligibility.name || "Product Eligibility"}
-                </h2>
-                <span className="rounded-full bg-[#FFF4E5] px-2.5 py-1 text-xs font-semibold text-[#8A4B00]">
-                  {eligibility.status}
-                </span>
+      {req.loading && <p className="text-sm text-[#52677F]">{T("Memuat…", "Loading…")}</p>}
+      {req.error && <p className="text-sm text-[#B42318]">{req.error}</p>}
+      {data && (
+        <>
+          <section className="grid gap-4 md:grid-cols-4">
+            {[
+              [T("Item di katalog", "Catalogue items"), formatCount(data.items)],
+              [T("Boleh ditawarkan", "Offerable"), formatCount(data.offerable_items)],
+              [T("Dinonaktifkan / habis", "Inactive / out of stock"), formatCount(data.items - data.offerable_items)],
+              [T("Pelanggan punya ≥1 item layak", "Customers with ≥1 eligible item"),
+                `${formatCount(data.customers_with_offerable_item)} / ${formatCount(data.customers_with_purchases)}`],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-[#E3E8EF] bg-white p-4 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#718198]">{label}</p>
+                <p className="mt-2 text-2xl font-semibold text-[#011D3F]">{value}</p>
               </div>
-              <p className="mt-2 text-sm leading-6 text-[#52677F]">
-                {eligibility.reason}
+            ))}
+          </section>
+
+          <section className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-[#C7D8E8] bg-white p-5 shadow-sm">
+              <h2 className="font-semibold text-[#011D3F]">{T("Aturan yang berlaku", "Rule in force")} <span className="ml-1 text-xs font-medium text-[#8290A1]">{data.rule.version}</span></h2>
+              <p className="mt-1 text-sm text-[#52677F]">{T("Sebuah item layak untuk seorang pelanggan bila semua syarat ini terpenuhi:", "An item is eligible for a customer when all of these hold:")}</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-[#172033]">
+                {data.rule.conditions.map((c) => <li key={c}>{c}</li>)}
+              </ol>
+            </div>
+            <div className="rounded-xl border border-[#C7D8E8] bg-white p-5 shadow-sm">
+              <h2 className="font-semibold text-[#011D3F]">{T("Dipakai di mana", "Where it is used")}</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#172033]">
+                {data.rule.used_in.map((c) => <li key={c}>{c}</li>)}
+              </ul>
+              <p className="mt-3 rounded-lg bg-[#EDF4FA] p-3 text-sm text-[#284A6B]">
+                {T("Untuk mengubah hasilnya, buka Product Catalog: nonaktifkan item atau catat stok habis. Perubahan langsung berlaku di Customer 360 dan di pilihan penawaran Marketing, dan tercatat di audit.",
+                  "To change the outcome, open the Product Catalog: deactivate an item or record it out of stock. It applies at once in Customer 360 and in Marketing's offer list, and is audited.")}
               </p>
             </div>
-          </div>
-          <div className="mt-4 rounded-lg bg-[#F7F9FC] p-4 text-sm leading-6 text-[#52677F]">
-            {isID
-              ? "Karena belum ada hasil eligibility pelanggan-produk dan aturan yang tervalidasi, daftar pelanggan, distribusi, serta jumlah eligible tidak ditampilkan. Status produk aktif, membership, CLV, dan riwayat transaksi tidak dipakai sebagai pengganti eligibility."
-              : "Because no validated customer-product eligibility output or rules are available, eligible customer lists, distributions, and counts are not shown. Product active status, membership, CLV, and transaction history are not used as substitutes for eligibility."}
-          </div>
-          <p className="mt-3 text-xs leading-5 text-[#8290A1]">
-            {isID
-              ? "Engine belum dijalankan. Tidak ada score, status, atau alasan eligibility yang dibuat."
-              : "The engine has not run. No eligibility score, status, or reason has been generated."}
-          </p>
-        </section>
-      )}
-      {mapping.data && (
-        <section className="space-y-4 rounded-xl border border-[#E3E8EF] bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-[#011D3F]">
-                {isID ? "Daftar mapping produk—belum disetujui" : "Product mapping list—not approved"}
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-[#52677F]">
-                {isID
-                  ? `${mappingData.total} produk aktual dalam ${categories.length} kategori. Tidak ada kondisi eligibility yang diasumsikan.`
-                  : `${mappingData.total} actual products across ${categories.length} categories. No eligibility conditions are assumed.`}
-              </p>
-            </div>
-            <span className="rounded-full bg-[#FFF4E5] px-3 py-1 text-xs font-semibold text-[#8A4B00]">
-              {mapping.status}
-            </span>
-          </div>
-          <div className="overflow-x-auto rounded-lg border border-[#E3E8EF]">
-            <table className="w-full min-w-[1450px] text-left text-sm">
-              <thead className="bg-[#F7F9FC] text-xs font-semibold uppercase tracking-wide text-[#5A6B80]">
-                <tr>
-                  {[
-                    "Product ID",
-                    isID ? "Nama produk" : "Product name",
-                    isID ? "Kategori" : "Category",
-                    isID ? "Subkategori" : "Subcategory",
-                    isID ? "Syarat eligibility" : "Eligibility condition",
-                    isID ? "Field pelanggan" : "Customer fields",
-                    isID ? "Operator / ambang" : "Operator / threshold",
-                    isID ? "Pengecualian" : "Exceptions",
-                    isID ? "Alasan penolakan" : "Rejection reason",
-                    isID ? "Default tanpa mapping" : "Unmapped default",
-                    isID ? "Status mapping" : "Mapping status",
-                  ].map((heading) => <th key={heading} className="px-3 py-3">{heading}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((product) => (
-                  <tr key={product.product_id} className="border-t border-[#E3E8EF]">
-                    <td className="px-3 py-3 font-mono text-xs">{product.product_id}</td>
-                    <td className="px-3 py-3 font-medium text-[#011D3F]">{product.product_name}</td>
-                    <td className="px-3 py-3">{product.category || "—"}</td>
-                    <td className="px-3 py-3 text-[#8290A1]">
-                      {product.subcategory === "NOT_IN_SCHEMA"
-                        ? isID ? "Tidak ada di skema" : "Not in schema"
-                        : product.subcategory || "—"}
-                    </td>
-                    {[
-                      product.eligibility_condition,
-                      product.customer_fields,
-                      product.operator_threshold,
-                      product.exceptions,
-                      product.rejection_reason,
-                      product.default_for_unmapped,
-                      product.mapping_status,
-                    ].map((value, index) => (
-                      <td key={`${product.product_id}-${index}`} className="px-3 py-3">
-                        <span className="rounded bg-[#FFF4E5] px-2 py-1 text-[11px] font-semibold text-[#8A4B00]">
-                          {value}
-                        </span>
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-                {!products.length && !mapping.loading && (
+          </section>
+
+          <section className="rounded-xl border border-[#E3E8EF] bg-white p-5 shadow-sm">
+            <h2 className="font-semibold text-[#011D3F]">{T("Jangkauan per kategori", "Reach per category")}</h2>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="bg-[#F7F9FC] text-xs font-semibold uppercase tracking-wide text-[#5A6B80]">
                   <tr>
-                    <td colSpan={11} className="px-3 py-8 text-center text-[#8290A1]">
-                      {isID ? "Katalog produk tidak mengembalikan record." : "The product catalog returned no records."}
-                    </td>
+                    <th className="px-3 py-2">{T("Kategori", "Category")}</th>
+                    <th className="px-3 py-2">{T("Jenis", "Type")}</th>
+                    <th className="px-3 py-2">{T("Item", "Items")}</th>
+                    <th className="px-3 py-2">{T("Boleh ditawarkan", "Offerable")}</th>
+                    <th className="px-3 py-2">{T("Nonaktif", "Inactive")}</th>
+                    <th className="px-3 py-2">{T("Stok habis", "Out of stock")}</th>
+                    <th className="px-3 py-2">{T("Pernah membeli kategori", "Bought the category")}</th>
+                    <th className="px-3 py-2">{T("Layak ditawari", "Eligible")}</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <details className="rounded-lg border border-[#E3E8EF] bg-[#FBFCFE] p-4">
-            <summary className="cursor-pointer text-sm font-semibold text-[#011D3F]">
-              {isID ? "Field aktual dan sinyal yang belum disetujui" : "Actual fields and unapproved signals"}
-            </summary>
-            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {schemaGroups.map(({ name, fields, types }) => (
-                <div key={name}>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5A6B80]">{name}</h3>
-                  <p className="mt-1 break-words text-xs leading-5 text-[#52677F]">
-                    {fields.length
-                      ? fields.map((field) => `${field} (${types[field] || "UNKNOWN"})`).join(", ")
-                      : (isID ? "Tabel/field tidak tersedia" : "Table/fields not available")}
-                  </p>
-                </div>
-              ))}
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5A6B80]">
-                  {isID ? "Field suitability produk/pelanggan" : "Product/customer suitability fields"}
-                </h3>
-                <p className="mt-1 text-xs leading-5 text-[#52677F]">
-                  {mappingData.suitability_fields?.length
-                    ? mappingData.suitability_fields.join(", ")
-                    : isID ? "Tidak ditemukan dalam skema." : "None found in the schema."}
-                </p>
-              </div>
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5A6B80]">
-                  {isID ? "Field subkategori" : "Subcategory field"}
-                </h3>
-                <p className="mt-1 text-xs leading-5 text-[#52677F]">
-                  {mappingData.subcategory_field_available
-                    ? (isID ? "Tersedia di skema." : "Present in schema.")
-                    : (isID ? "Tidak tersedia; subkategori tidak ditampilkan." : "Not present; subcategory is not shown.")}
-                </p>
-              </div>
-              <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#5A6B80]">
-                  {isID ? "Sinyal tidak disetujui dan tidak digunakan" : "Unapproved and unused signals"}
-                </h3>
-                <p className="mt-1 text-xs leading-5 text-[#52677F]">
-                  {(mappingData.unapproved_signals || [])
-                    .map((signal) => unapprovedSignalLabels[signal] || signal)
-                    .join(", ") || "—"}
-                </p>
-              </div>
+                </thead>
+                <tbody>
+                  {data.categories.map((c) => (
+                    <tr key={c.category} className="border-t border-[#EEF2F6]">
+                      <td className="px-3 py-2 font-medium text-[#102A43]">{c.category}</td>
+                      <td className="px-3 py-2">{c.item_type === "SERVICE" ? T("Layanan", "Service") : T("Produk", "Product")}</td>
+                      <td className="px-3 py-2">{formatCount(c.items)}</td>
+                      <td className="px-3 py-2 text-[#16805D]">{formatCount(c.offerable)}</td>
+                      <td className="px-3 py-2">{formatCount(c.inactive)}</td>
+                      <td className="px-3 py-2">{formatCount(c.out_of_stock)}</td>
+                      <td className="px-3 py-2">{formatCount(c.buyers)}</td>
+                      <td className="px-3 py-2">{formatCount(c.eligible_customers)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </details>
-          <div className="space-y-2 rounded-lg border border-[#C7D8E8] bg-[#EDF4FA] p-4 text-sm leading-6 text-[#52677F]">
-            <p className="font-semibold text-[#011D3F]">
-              {isID ? "Relasi kandidat (perlu validasi integritas)" : "Candidate relationships (integrity validation required)"}
+            <p className="mt-2 text-xs text-[#718198]">
+              {T("\"Layak ditawari\" = pelanggan yang pernah membeli kategori itu dan masih punya minimal satu item aktif & tersedia yang belum dibelinya dalam 90 hari. Data sintetis belum berisi stok awal, jadi stok habis baru muncul setelah tim Product mencatat stok di Product Catalog.",
+                "\"Eligible\" = customers who bought the category and still have at least one active, available item they have not bought in 90 days. The synthetic data has no opening stock, so out-of-stock only appears once Product records stock in the Product Catalog.")}
             </p>
-            {(mappingData.relationships || []).map((relationship) => (
-              <p key={`${relationship.source}-${relationship.target}`}>
-                <span className="font-mono text-xs">{relationship.source} → {relationship.target}</span>
-                {" — "}
-                {isID
-                  ? "join kandidat berdasarkan ID; foreign key tidak dideklarasikan."
-                  : "candidate ID join; no declared foreign key."}
-              </p>
-            ))}
-            <p>
-              {isID
-                ? `Foreign key yang dideklarasikan: ${mappingData.declared_foreign_keys?.length || 0}.`
-                : `Declared foreign keys: ${mappingData.declared_foreign_keys?.length || 0}.`}
-            </p>
-          </div>
-        </section>
+          </section>
+        </>
       )}
-      {eligibility && (
-        <section className="rounded-xl border border-[#E3E8EF] bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-[#011D3F]">
-                {isID ? "Konfigurasi aturan—menunggu persetujuan" : "Rule configuration—approval required"}
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-[#52677F]">
-                {isID
-                  ? "Lengkapi dan setujui keputusan berikut sebelum eligibility engine dibuat atau dijalankan."
-                  : "Complete and approve these decisions before the eligibility engine is implemented or run."}
-              </p>
-            </div>
-            <span className="rounded-full bg-[#FFF4E5] px-3 py-1 text-xs font-semibold text-[#8A4B00]">
-              {isID ? "BELUM DISETUJUI" : "NOT APPROVED"}
-            </span>
-          </div>
-          <ol className="mt-4 space-y-3">
-            {configurationItems.map((item, index) => (
-              <li
-                key={item.title}
-                className="flex gap-3 rounded-lg border border-[#E3E8EF] bg-[#FBFCFE] p-4"
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EDF4FA] text-xs font-semibold text-[#1455A0]">
-                  {index + 1}
-                </span>
-                <div>
-                  <h3 className="text-sm font-semibold text-[#011D3F]">{item.title}</h3>
-                  <p className="mt-1 text-sm leading-6 text-[#52677F]">{item.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-4 rounded-lg border border-[#C7D8E8] bg-[#EDF4FA] p-4 text-sm leading-6 text-[#52677F]">
-            {isID
-              ? "Usulan status yang disetujui: Eligible bila seluruh aturan berlaku lolos; Not Eligible bila aturan eksplisit gagal; Unavailable bila aturan atau input wajib belum tersedia. Hasil disimpan di tabel turunan DuckDB dengan reason, rule_version, dan evaluated_at; tabel sumber tidak diubah."
-              : "Approved status proposal: Eligible when all applicable rules pass; Not Eligible when an explicit rule fails; Unavailable when a rule or required input is missing. Results will be stored in a derived DuckDB table with reason, rule_version, and evaluated_at; source tables remain unchanged."}
-          </div>
-        </section>
-      )}
-    </ProductPage>
+    </div>
   );
 }
 

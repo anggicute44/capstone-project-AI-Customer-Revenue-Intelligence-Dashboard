@@ -22,7 +22,6 @@ const tabs = [
   "Overview",
   "Pipeline",
   "Model Monitoring",
-  "Renewal Parameters",
   "Data Quality",
 ];
 
@@ -101,11 +100,13 @@ export default function DataAIOperations({ language = "English" }) {
   const operations = useApi("/api/operations/overview");
   const data = operations.data;
   const summary = data?.summary;
-  const pipeline = data?.pipeline || emptyList;
-  const modelRegistry = data?.model_registry || emptyList;
-  const operationalChecks = data?.operational_checks || emptyList;
+  // Items with no stored data (status "Unavailable", e.g. renewal / win-back engines that were never built) are hidden.
+  const hasData = (item) => item?.status !== "Unavailable";
+  const pipeline = (data?.pipeline || emptyList).filter(hasData);
+  const modelRegistry = (data?.model_registry || emptyList).filter(hasData);
+  const operationalChecks = (data?.operational_checks || emptyList).filter(hasData);
   const renewalParameters = data?.renewal_parameters || emptyList;
-  const auditMetrics = data?.audit_metrics || emptyList;
+  const auditMetrics = (data?.audit_metrics || emptyList).filter(hasData);
   const qualityFindings = data?.quality_findings || emptyList;
   const churnClasses = data?.churn_classes || emptyList;
   const filteredModels = useMemo(
@@ -139,14 +140,6 @@ export default function DataAIOperations({ language = "English" }) {
       note: isID
         ? `${countDisplay(summary?.active_quality_checks, language)} pemeriksaan memiliki temuan; pemeriksaan dapat tumpang tindih.`
         : `${countDisplay(summary?.active_quality_checks, language)} checks have findings; checks may overlap.`,
-    },
-    {
-      label: isID ? "RENEWAL RULE STATUS" : "RENEWAL RULE STATUS",
-      icon: Activity,
-      value: statusLabel(summary?.renewal_rule_status, isID),
-      note: isID
-        ? "Tidak ada konfigurasi rule atau keluaran keputusan tervalidasi."
-        : "No validated rule configuration or decision output is stored.",
     },
   ];
 
@@ -215,6 +208,8 @@ export default function DataAIOperations({ language = "English" }) {
           </div>
         )}
 
+        {null}
+
         <ApiState
           loading={operations.loading}
           error={operations.error}
@@ -222,7 +217,7 @@ export default function DataAIOperations({ language = "English" }) {
           language={language}
         />
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {metrics.map((metric) => (
             <Metric key={metric.label} {...metric} loading={operations.loading} isID={isID} />
           ))}
@@ -264,7 +259,7 @@ export default function DataAIOperations({ language = "English" }) {
                   isID={isID}
                 />
               </div>
-              <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-5">
+              <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
                 {pipeline.map((stage, index) => (
                   <article key={stage.name} className="rounded-lg border border-[#E3E8EF] bg-[#FAFBFD] p-4">
                     <div className="mb-3 flex items-center justify-between">
@@ -403,9 +398,9 @@ export default function DataAIOperations({ language = "English" }) {
                     <tbody>
                       {churnClasses.map((row) => (
                         <tr key={row.churn_pred} className="border-t border-[#E3E8EF]">
-                          <td className="px-3 py-3">{row.churn_pred}</td>
+                          <td className="px-3 py-3">{row.churn_pred ?? (isID ? "Tidak diskor (> 180 hari tanpa transaksi)" : "Not scored (> 180 days without a transaction)")}</td>
                           <td className="px-3 py-3">{countDisplay(row.customers, language)}</td>
-                          <td className="px-3 py-3">{percentDisplay(row.average_churn_probability, language)}</td>
+                          <td className="px-3 py-3">{row.average_churn_probability == null ? "—" : percentDisplay(row.average_churn_probability, language)}</td>
                         </tr>
                       ))}
                     </tbody>

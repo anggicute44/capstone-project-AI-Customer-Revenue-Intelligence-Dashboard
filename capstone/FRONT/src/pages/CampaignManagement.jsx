@@ -904,6 +904,7 @@ export default function CampaignManagement({ language = "English" }) {
           en: "Keep campaign_history as read-only history. After backend schema review, separate campaign_records (campaign_id, name, type, status, audience_criteria, channels, offer, schedule), campaign_approvals (campaign_id, approval_status, reviewer, reviewed_at), and campaign_audience_snapshot (campaign_id, customer_id, consent_state, eligibility_state). This frontend version makes no database changes.",
         }}
       />
+      {null}
       {stored.error && (
         <p role="alert" className="rounded-lg border border-[#F1CACA] bg-[#FFF4F4] p-4 text-sm text-[#9F2D2D]">
           {isID ? "Data campaign browser tidak dapat dibaca:" : "Browser campaign data could not be read:"} {stored.error}

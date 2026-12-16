@@ -189,12 +189,7 @@ def answer_question(question: str, *, role: str) -> dict[str, Any]:
             ),
             metrics=[
                 _metric("Total pelanggan", "Total customers", result["total_customers"]),
-                _metric(
-                    "Batas monetary Loyal",
-                    "Loyal monetary threshold",
-                    result["parameters"]["loyal_monetary_threshold"],
-                    "currency",
-                ),
+
             ],
             rows=rows,
             columns=[

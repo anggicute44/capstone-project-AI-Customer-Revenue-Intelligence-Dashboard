@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from database import append_pagination, load_query_section, query_rows
 from services.common import (
     DateRange,
     filter_date_output,
@@ -10,6 +11,7 @@ from services.common import (
     unavailable_metric,
 )
 from services.customer_360_service import get_directory
+from services.identity_resolution_service import add_golden_identity_fields
 from services.marketing_service import (
     get_audience_segment_rows,
     get_audience_segments,
@@ -321,6 +323,219 @@ def get_action_review_queue(
     )
 
 
+def get_membership_renewal(
+    *,
+    search: str | None,
+    membership_status: str | None,
+    expiry_start: DateRange,
+    renewal_opportunity: str,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    summary = run_section(
+        "membership_renewal.sql",
+        "Membership renewal summary",
+    )[0]
+    query = load_query_section(
+        "membership_renewal.sql",
+        "API query: Membership and renewal directory",
+    ).rstrip().rstrip(";")
+    predicates: list[str] = []
+    parameters: list[Any] = []
+    if membership_status:
+        predicates.append("customers.membership_status = ?")
+        parameters.append(membership_status)
+    if expiry_start.start_date is not None:
+        predicates.append("current_membership.membership_expiry_date >= ?")
+        parameters.append(expiry_start.start_date)
+    if expiry_start.end_date is not None:
+        predicates.append("current_membership.membership_expiry_date <= ?")
+        parameters.append(expiry_start.end_date)
+    if search:
+        predicates.append(
+            "(instr(lower(customers.customer_id), lower(?)) > 0 "
+            "OR instr(lower(customers.full_name), lower(?)) > 0)"
+        )
+        parameters.extend((search.strip(), search.strip()))
+    if renewal_opportunity == "AVAILABLE":
+        predicates.append("FALSE")
+    if predicates:
+        query = query.replace(
+            "WHERE TRUE",
+            "WHERE TRUE AND " + " AND ".join(predicates),
+            1,
+        )
+
+    total = query_rows(
+        f"SELECT count(*) AS total FROM ({query}) AS membership_records",
+        parameters,
+    )[0]["total"]
+    query, pagination = append_pagination(
+        query + "\nORDER BY customer_name, customer_id",
+        limit=limit,
+        offset=offset,
+    )
+    items = query_rows(query, [*parameters, *pagination])
+    add_golden_identity_fields(items)
+    for item in items:
+        item.update(
+            {
+                "renewal_opportunity_status": "NOT_AVAILABLE",
+                "renewal_probability": None,
+                "expected_renewal_value": None,
+                "eligibility_status": "NOT_EVALUATED",
+                "contact_policy_status": "NOT_AVAILABLE",
+                "recommendation_reason": None,
+                "renewal_decision": None,
+            }
+        )
+
+    if summary["current_records_with_expiry"] == 0:
+        expired_memberships = unavailable_metric(
+            "Expired memberships",
+            "No current membership record has a recorded expiry date; Inactive CRM status is not treated as expired.",
+        )
+        upcoming_expiry = unavailable_metric(
+            "Upcoming expiry",
+            "No current membership record has a recorded expiry date to identify upcoming expiries.",
+        )
+    else:
+        expired_memberships = {
+            "name": "Expired memberships",
+            "available": True,
+            "status": "AVAILABLE",
+            "business_decision_required": False,
+            "value": summary["expired_current_memberships"],
+        }
+        upcoming_expiry = {
+            "name": "Upcoming expiry",
+            "available": True,
+            "status": "AVAILABLE",
+            "business_decision_required": False,
+            "value": summary["upcoming_current_memberships"],
+        }
+
+    status_counts = query_rows(
+        """
+        SELECT membership_status, count(*) AS customers
+        FROM crm_customers
+        GROUP BY membership_status
+        ORDER BY membership_status NULLS LAST
+        """
+    )
+    return response(
+        {
+            "summary": {
+                **summary,
+                "expired_memberships": expired_memberships,
+                "upcoming_expiry": upcoming_expiry,
+                "renewal_history": unavailable_metric(
+                    "Renewal history",
+                    "membership_history contains only recorded membership changes; no dedicated renewal event or renewal-coded change reason is available.",
+                ),
+                "renewal_propensity": unavailable_metric(
+                    "Renewal propensity",
+                    "No prediction output with a validated renewal target exists. Churn outputs and repeat-buy propensity are not used as renewal propensity.",
+                ),
+                "renewal_opportunity": unavailable_metric(
+                    "Renewal opportunity",
+                    "No shared renewal decision engine or validated eligibility output is available.",
+                ),
+                "expected_renewal_value": unavailable_metric(
+                    "Expected renewal value",
+                    "No renewal model or approved expected-value calculation is available; stored CLV is not substituted.",
+                ),
+                "renewal_decision": unavailable_metric(
+                    "Renewal decision",
+                    "No persisted renewal decision output or approved rule configuration is available.",
+                ),
+                "contact_policy_status": unavailable_metric(
+                    "Contact policy status",
+                    "Consent fields are available, but no contact-policy evaluation output is stored.",
+                ),
+            },
+            "membership_status_options": status_counts,
+            "items": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "business_rules": {
+                "membership_status": (
+                    "Active/Inactive values are copied from crm_customers and are "
+                    "not converted into expiry, renewal eligibility, or lifecycle."
+                ),
+                "expiry": (
+                    "Expiry is classified only from the end_date of exactly one "
+                    "is_current membership_history record: before CURRENT_DATE is "
+                    "expired; on or after CURRENT_DATE is upcoming. A missing or "
+                    "ambiguous end_date is NOT AVAILABLE. No reminder-day window "
+                    "is applied."
+                ),
+                "renewal": (
+                    "Probability, expected value, eligibility, contact policy, "
+                    "recommendation, and decision are not inferred without a "
+                    "validated renewal model or shared engine output."
+                ),
+            },
+            "source_tables": [
+                "crm_customers",
+                "membership_history",
+                "customer_consents",
+            ],
+        },
+        "Membership and consent data are shown as recorded; renewal decisions and propensity remain unavailable.",
+        status="PARTIAL",
+    )
+
+
+def get_membership_history(
+    *,
+    search: str | None,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    query = load_query_section(
+        "membership_renewal.sql",
+        "API query: Membership history",
+    ).rstrip().rstrip(";")
+    parameters: list[Any] = []
+    if search:
+        query = query.replace(
+            "WHERE TRUE",
+            "WHERE TRUE AND (instr(lower(history.customer_id), lower(?)) > 0 "
+            "OR instr(lower(customers.full_name), lower(?)) > 0)",
+            1,
+        )
+        parameters.extend((search.strip(), search.strip()))
+    total = query_rows(
+        f"SELECT count(*) AS total FROM ({query}) AS membership_history",
+        parameters,
+    )[0]["total"]
+    query, pagination = append_pagination(
+        query
+        + "\nORDER BY history.effective_date DESC NULLS LAST, "
+        "history.customer_id, history.membership_tier",
+        limit=limit,
+        offset=offset,
+    )
+    items = query_rows(query, [*parameters, *pagination])
+    add_golden_identity_fields(items)
+    return response(
+        {
+            "items": items,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "renewal_history": unavailable_metric(
+                "Renewal history",
+                "No dedicated renewal events or renewal-coded change reasons were found; membership history is not relabeled as renewal history.",
+            ),
+        },
+        "Recorded membership history; renewal-specific history is unavailable.",
+        status="PARTIAL",
+    )
+
+
 def get_customer_analysis(date_range: DateRange) -> dict[str, Any]:
     membership = run_section(
         "crm.sql",
@@ -458,6 +673,41 @@ def get_customer_segmentation() -> dict[str, Any]:
     )
 
 
+def _lifecycle_by_branch() -> dict[str, Any]:
+    from services import insights_service
+
+    try:
+        found = insights_service._rows("""
+            SELECT coalesce(b.branch_name, 'Unassigned') AS branch_name, e.lifecycle_status AS stage,
+                   count(*) AS customers
+            FROM enriched e
+            LEFT JOIN (
+                SELECT coalesce(i.primary_id, t.customer_id) AS customer_id, t.branch_id
+                FROM transactions t LEFT JOIN idmap i ON i.crm_customer_id = t.customer_id
+                WHERE t.status = 'Completed'
+                QUALIFY row_number() OVER (PARTITION BY coalesce(i.primary_id, t.customer_id)
+                                           ORDER BY t.transaction_date DESC, t.transaction_id DESC) = 1
+            ) lb ON lb.customer_id = e.customer_id
+            LEFT JOIN branches b ON b.branch_id = lb.branch_id
+            GROUP BY 1, 2""")
+    except Exception as exc:  # an older hasil.duckdb without lifecycle tables
+        return unavailable_metric("Customer Lifecycle by Branch", f"Lifecycle source unavailable: {exc}")
+    order = ["New Customers", "Active Customers", "Loyal Customers", "At Risk Customers", "Dormant Customers",
+             "Reactivated Customers", "Belum diklasifikasi"]
+    present = {r["stage"] for r in found}
+    stages = [x for x in order if x in present] + sorted(present - set(order))
+    rows_out: dict[str, dict[str, Any]] = {}
+    for r in found:
+        row = rows_out.setdefault(r["branch_name"], {"branch_name": r["branch_name"], "total": 0})
+        row[r["stage"]] = int(r["customers"])
+        row["total"] += int(r["customers"])
+    ordered = sorted(rows_out.values(), key=lambda r: (r["branch_name"] == "Unassigned", -r["total"]))
+    for row in ordered:
+        for stage in stages:
+            row.setdefault(stage, 0)
+    return {"available": True, "status": "AVAILABLE", "stages": stages, "rows": ordered}
+
+
 def get_branch_intelligence() -> dict[str, Any]:
     branch_metrics = run_section(
         "crm.sql",
@@ -471,11 +721,13 @@ def get_branch_intelligence() -> dict[str, Any]:
         {
             "branch_metrics": branch_metrics,
             "retention_by_branch": retention,
-            "customer_lifecycle": unavailable_metric(
-                "Customer Lifecycle by Branch",
-                "No validated lifecycle-stage source, mapping, or precedence rules exist.",
-            ),
+            "customer_lifecycle": _lifecycle_by_branch(),
             "definitions": {
+                "lifecycle": (
+                    "Lifecycle stage from lifecycle_rules.json (the same stages as the Customer "
+                    "Lifecycle page; merged Golden IDs counted once), grouped by the branch of the "
+                    "customer's latest completed transaction."
+                ),
                 "branch_assignment": (
                     "Each customer profile is assigned to the branch of its latest "
                     "completed transaction; transaction_id breaks date ties."

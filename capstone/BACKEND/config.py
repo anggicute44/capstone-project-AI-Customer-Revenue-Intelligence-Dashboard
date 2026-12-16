@@ -38,6 +38,9 @@ if not CORS_ORIGINS or "*" in CORS_ORIGINS:
     raise ValueError("VTEKI_CORS_ORIGINS must contain explicit frontend origins.")
 
 VTEKI_ENVIRONMENT = os.getenv("VTEKI_ENVIRONMENT", "production").strip().casefold()
+# Public demo (e.g. Vercel): demo login without localhost restriction, stateless
+# demo tokens, same-origin API, and writable stores in the temp directory.
+PUBLIC_DEMO = os.getenv("VTEKI_PUBLIC_DEMO", "false").strip().casefold() == "true"
 DEMO_LOGIN_REQUESTED = os.getenv("VTEKI_DEMO_LOGIN", "false").casefold() == "true"
 
 
@@ -53,7 +56,7 @@ def _is_local_http_origin(origin: str) -> bool:
         return False
 
 
-DEMO_LOGIN_ENABLED = (
+DEMO_LOGIN_ENABLED = PUBLIC_DEMO or (
     DEMO_LOGIN_REQUESTED
     and VTEKI_ENVIRONMENT in {"development", "demo"}
     and all(_is_local_http_origin(origin) for origin in CORS_ORIGINS)
@@ -61,12 +64,26 @@ DEMO_LOGIN_ENABLED = (
 
 _local_app_data = os.getenv("LOCALAPPDATA")
 _default_auth_dir = (
-    Path(_local_app_data) / "VTEKI"
+    Path(os.getenv("TMPDIR", "/tmp")) / "vteki"
+    if PUBLIC_DEMO
+    else Path(_local_app_data) / "VTEKI"
     if _local_app_data
     else Path.home() / ".vteki"
 )
 AUTH_DB_PATH = Path(
     os.getenv("VTEKI_AUTH_DB_PATH", str(_default_auth_dir / "auth_users.sqlite3"))
+).expanduser().resolve()
+IDENTITY_DB_PATH = Path(
+    os.getenv(
+        "VTEKI_IDENTITY_DB_PATH",
+        str(AUTH_DB_PATH.with_name("customer_identity.sqlite3")),
+    )
+).expanduser().resolve()
+WORKFLOW_DB_PATH = Path(
+    os.getenv(
+        "VTEKI_WORKFLOW_DB_PATH",
+        str(AUTH_DB_PATH.with_name("decision_workflow.sqlite3")),
+    )
 ).expanduser().resolve()
 AUTH_TOKEN_TTL_SECONDS = int(os.getenv("VTEKI_AUTH_TOKEN_TTL_SECONDS", "900"))
 AUTH_TOKEN_ISSUER = "vteki-api"
@@ -83,8 +100,19 @@ AUTH_COOKIE_SECURE = (
 AUTH_COOKIE_SAMESITE = os.getenv("VTEKI_AUTH_COOKIE_SAMESITE", "lax").casefold()
 
 
+_PUBLIC_DEMO_SECRET_FILE = BACKEND_ROOT / "public_demo_secret.txt"
+# One shared login for the whole team (email + argon2 hash, never plain text).
+SHARED_ACCOUNT_FILE = Path(
+    os.getenv("VTEKI_SHARED_ACCOUNT_FILE", str(BACKEND_ROOT / "shared_account.json"))
+).expanduser()
+
+
 def get_auth_secret() -> str:
     secret = os.getenv("VTEKI_AUTH_SECRET", "")
+    if not secret and PUBLIC_DEMO and _PUBLIC_DEMO_SECRET_FILE.is_file():
+        # Bundled with the serverless function (never served as a static file),
+        # so every instance signs and verifies demo tokens with the same key.
+        secret = _PUBLIC_DEMO_SECRET_FILE.read_text(encoding="utf-8").strip()
     if len(secret.encode("utf-8")) < 32:
         raise RuntimeError(
             "VTEKI_AUTH_SECRET must be configured with at least 32 bytes."

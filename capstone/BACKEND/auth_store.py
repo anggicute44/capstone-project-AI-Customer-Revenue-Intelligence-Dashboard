@@ -21,6 +21,11 @@ class AuthUser:
     is_active: bool
     token_version: int
     is_demo: bool = False
+    roles: tuple[str, ...] = ()
+
+    @property
+    def dashboard_roles(self) -> tuple[str, ...]:
+        return self.roles or (self.role,)
 
 
 @contextmanager
@@ -64,9 +69,28 @@ def initialize_auth_store() -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS auth_user_roles (
+                user_id TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('marketing', 'crm', 'sales', 'product')),
+                PRIMARY KEY (user_id, role),
+                FOREIGN KEY (user_id) REFERENCES auth_users (user_id) ON DELETE CASCADE
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO auth_user_roles (user_id, role)
+            SELECT user_id, role FROM auth_users
+            """
+        )
 
 
-def _to_user(row: sqlite3.Row | None) -> AuthUser | None:
+def _to_user(
+    row: sqlite3.Row | None,
+    roles: tuple[str, ...] = (),
+) -> AuthUser | None:
     if row is None:
         return None
     return AuthUser(
@@ -76,7 +100,26 @@ def _to_user(row: sqlite3.Row | None) -> AuthUser | None:
         password_hash=row["password_hash"],
         is_active=bool(row["is_active"]),
         token_version=row["token_version"],
+        roles=roles or (row["role"],),
     )
+
+
+def _user_roles(connection: sqlite3.Connection, user_id: str) -> tuple[str, ...]:
+    rows = connection.execute(
+        """
+        SELECT role
+        FROM auth_user_roles
+        WHERE user_id = ?
+        ORDER BY CASE role
+            WHEN 'marketing' THEN 0
+            WHEN 'crm' THEN 1
+            WHEN 'sales' THEN 2
+            WHEN 'product' THEN 3
+        END
+        """,
+        (user_id,),
+    ).fetchall()
+    return tuple(row["role"] for row in rows)
 
 
 def get_user_by_email(email: str) -> AuthUser | None:
@@ -87,7 +130,8 @@ def get_user_by_email(email: str) -> AuthUser | None:
             "FROM auth_users WHERE email = ?",
             (email.strip().casefold(),),
         ).fetchone()
-    return _to_user(row)
+        roles = _user_roles(connection, row["user_id"]) if row else ()
+    return _to_user(row, roles)
 
 
 def get_user_by_id(user_id: str) -> AuthUser | None:
@@ -98,7 +142,8 @@ def get_user_by_id(user_id: str) -> AuthUser | None:
             "FROM auth_users WHERE user_id = ?",
             (user_id,),
         ).fetchone()
-    return _to_user(row)
+        roles = _user_roles(connection, user_id) if row else ()
+    return _to_user(row, roles)
 
 
 def create_demo_session(email: str, role: str, expires_at: datetime) -> AuthUser:
@@ -185,6 +230,10 @@ def create_user(email: str, role: str, password_hash: str) -> AuthUser:
             "VALUES (?, ?, ?, ?)",
             (user_id, normalized_email, role, password_hash),
         )
+        connection.execute(
+            "INSERT INTO auth_user_roles (user_id, role) VALUES (?, ?)",
+            (user_id, role),
+        )
     user = get_user_by_id(user_id)
     if user is None:
         raise RuntimeError("The newly created account could not be loaded.")
@@ -217,6 +266,15 @@ def create_users(accounts: list[tuple[str, str, str]]) -> list[AuthUser]:
             [
                 (user_id, email, role, password_hash)
                 for user_id, (email, role, password_hash) in zip(
+                    user_ids, normalized_accounts
+                )
+            ],
+        )
+        connection.executemany(
+            "INSERT INTO auth_user_roles (user_id, role) VALUES (?, ?)",
+            [
+                (user_id, role)
+                for user_id, (_, role, _) in zip(
                     user_ids, normalized_accounts
                 )
             ],
@@ -256,7 +314,49 @@ def set_user_role(user_id: str, role: str) -> bool:
             "WHERE user_id = ?",
             (role, user_id),
         )
+        if result.rowcount != 1:
+            return False
+        connection.execute(
+            "DELETE FROM auth_user_roles WHERE user_id = ?",
+            (user_id,),
+        )
+        connection.execute(
+            "INSERT INTO auth_user_roles (user_id, role) VALUES (?, ?)",
+            (user_id, role),
+        )
     return result.rowcount == 1
+
+
+def set_user_roles(
+    user_id: str,
+    roles: list[str] | tuple[str, ...],
+    *,
+    default_role: str,
+) -> bool:
+    normalized_roles = tuple(dict.fromkeys(roles))
+    if not normalized_roles or any(role not in ROLES for role in normalized_roles):
+        raise ValueError("Roles must include one or more valid dashboard roles.")
+    if default_role not in normalized_roles:
+        raise ValueError("The default role must be included in the assigned roles.")
+
+    initialize_auth_store()
+    with _connection() as connection:
+        result = connection.execute(
+            "UPDATE auth_users SET role = ?, token_version = token_version + 1 "
+            "WHERE user_id = ?",
+            (default_role, user_id),
+        )
+        if result.rowcount != 1:
+            return False
+        connection.execute(
+            "DELETE FROM auth_user_roles WHERE user_id = ?",
+            (user_id,),
+        )
+        connection.executemany(
+            "INSERT INTO auth_user_roles (user_id, role) VALUES (?, ?)",
+            [(user_id, role) for role in normalized_roles],
+        )
+    return True
 
 
 def set_user_active(user_id: str, is_active: bool) -> bool:

@@ -1,0 +1,5 @@
+{
+  "email": "vteki@gmail.com",
+  "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$eGOpm+A7tj3lsxBZKBpGqQ$AVUBBep4EUvgMeuw01gFkaboXgqmPjtcZ5SzYeKWIW4",
+  "default_role": "crm"
+}

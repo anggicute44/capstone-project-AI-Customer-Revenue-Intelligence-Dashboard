@@ -1,7 +1,8 @@
-const API_BASE_URL = (
-  import.meta.env.DEV ? "" : import.meta.env.VITE_API_BASE_URL || ""
-).replace(/\/+$/, "");
-const API_IS_CONFIGURED = import.meta.env.DEV || Boolean(API_BASE_URL);
+// Staging deploy: the API is always called on this same domain. vercel.json forwards
+// /api/* and /health to the V-TEKI backend (vteki-capstone-kevin.vercel.app), so any
+// VITE_API_BASE_URL left in the Vercel project settings is deliberately ignored.
+const API_BASE_URL = "";
+const API_IS_CONFIGURED = true;
 
 const SESSION_STORAGE_KEY = "vteki-auth-session";
 const UNAUTHORIZED_EVENT = "vteki:unauthorized";
@@ -124,6 +125,13 @@ export function askDataQuestion(question, signal) {
   });
 }
 
+export function reviewIdentityConflict(review) {
+  return request("/api/crm/identity-resolution/reviews", {
+    method: "POST",
+    body: review,
+  });
+}
+
 export function login(credentials) {
   return request("/api/auth/login", {
     method: "POST",
@@ -141,7 +149,8 @@ export function loginDemo(role) {
 }
 
 export function getCurrentUser() {
-  return request("/api/auth/me");
+  // Only a saved session can "expire"; on a first visit a 401 is just "not logged in".
+  return request("/api/auth/me", { authenticated: Boolean(getAuthSession()) });
 }
 
 export function logout() {
@@ -153,4 +162,8 @@ export function requestRoleSwitch(role) {
     method: "POST",
     body: { role },
   });
+}
+
+export function postApi(path, body = {}, params = {}) {
+  return request(path, { method: "POST", body, params });
 }

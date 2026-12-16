@@ -491,7 +491,7 @@ function CustomerDirectoryTable({
   );
 }
 
-function CRMPage({ language, title, description, sources, children, apiConnected = false }) {
+export function CRMPage({ language, title, description, sources, children, apiConnected = false }) {
   return (
     <div className="space-y-6">
       <PageHeader language={language} title={title} description={description} />
@@ -1697,7 +1697,9 @@ export function CRMRenewalRetention({ language = "English" }) {
   );
 }
 
-export function CRMCustomerActionCenter({ language = "English" }) {
+export function CRMCustomerActionCenter({
+  language = "English",
+}) {
   const isID = language === "Bahasa Indonesia";
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);

@@ -406,8 +406,6 @@ export function SalesRevenueAnalysis({ language = "English" }) {
   const panels = [
     { title: "Revenue Trend", id: "Perubahan revenue final_amount transaksi completed dari waktu ke waktu.", en: "Completed transaction final_amount revenue over time.", icon: TrendingUp, data: trend.data, categoryKey: "transaction_month", series: [{ key: "total_revenue", name: "Revenue", color: "#0868B2" }], type: "line" },
     { title: "Revenue Contribution by Product", id: "Kontribusi subtotal item product pada transaksi completed.", en: "Product item-subtotal contribution in completed transactions.", icon: Package },
-    { title: "Revenue by Product Category", id: "Belum tersedia sebagai agregasi kategori pada ringkasan revenue ini.", en: "Not available as a category aggregate in this revenue summary.", icon: BarChart3 },
-    { title: "Revenue by Membership Tier", id: "Tidak dihitung tanpa snapshot tier pada tanggal transaksi.", en: "Not calculated without membership snapshots at transaction date.", icon: Users },
     { title: "Revenue by Branch", id: "Revenue transaksi completed menurut branch.", en: "Completed transaction revenue by branch.", icon: CircleDollarSign, data: branches.data, categoryKey: "branch_name", series: [{ key: "total_revenue", name: "Revenue", color: "#16805D" }] },
     { title: "Revenue Distribution", id: "Distribusi nilai transaksi valid, bukan profit.", en: "Distribution of valid transaction values, not profit.", icon: Activity, data: summary.data?.revenue_distribution, categoryKey: "transaction_band", series: [{ key: "total_revenue", name: "Revenue", color: "#7C5CBF" }] },
   ];
@@ -674,10 +672,6 @@ export function SalesNextBestOffer({ language = "English" }) {
           {recommendationProducts.map((product) => <option key={product} value={product}>{product}</option>)}
         </select>
       </label>
-      <div className="max-w-sm rounded-md border border-[#DCE3EC] bg-[#F7F9FC] px-3 py-2.5 text-sm text-[#52677F]">
-        <span className="text-xs font-semibold text-[#5A6B80]">Eligibility</span>
-        <p className="mt-1">{isID ? "Aturan eligibility tervalidasi belum tersedia." : "Validated eligibility rules are not available."}</p>
-      </div>
       <ApiState loading={customers.loading} error={customers.error} retry={customers.retry} language={language} />
       {customerSearch && customers.data && (
         <section className="rounded-xl border border-[#E3E8EF] bg-white p-5 shadow-sm">
@@ -723,7 +717,10 @@ export function SalesNextBestOffer({ language = "English" }) {
               {isID ? "Rekomendasi Next Best Offer" : "Next Best Offer Recommendations"}
             </h2>
             <p className="mt-1 text-xs text-[#8290A1]">
-              {nextBestOffer.data.customer?.customer_name} · {nextBestOffer.data.customer?.membership_tier || EMPTY_VALUE} · CLV: {nextBestOffer.data.customer?.stored_clv == null ? EMPTY_VALUE : formatApiCurrency(nextBestOffer.data.customer.stored_clv)}
+              {nextBestOffer.data.customer?.customer_name} · {nextBestOffer.data.customer?.golden_customer_id || nextBestOffer.data.customer?.customer_id} · {nextBestOffer.data.customer?.membership_tier || EMPTY_VALUE} · CLV: {nextBestOffer.data.customer?.stored_clv == null ? EMPTY_VALUE : formatApiCurrency(nextBestOffer.data.customer.stored_clv)}
+              {nextBestOffer.data.customer?.linked_customer_ids?.length > 1 && (
+                <span> · {isID ? `riwayat gabungan ${nextBestOffer.data.customer.linked_customer_ids.join(" + ")} (${formatCount(nextBestOffer.data.customer.completed_transactions)} transaksi)` : `combined history of ${nextBestOffer.data.customer.linked_customer_ids.join(" + ")}`}</span>
+              )}
               {!selectedCustomer && !customerSearch && (
                 <span> · {isID ? "Contoh otomatis: pelanggan dengan histori belanja tertinggi; cari untuk mengganti." : "Auto-selected highest historical spender; search to change."}</span>
               )}
@@ -736,27 +733,30 @@ export function SalesNextBestOffer({ language = "English" }) {
             <table className="w-full min-w-[1400px] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E3E8EF] text-xs text-[#52677F]">
-                  {["Product Eligibility", "Recommendation Score", "Customer Name", "Recommended Product", "Reason", "Customer CLV", "Purchase History", "Action Suggestion", "Voucher Suggestion"].map((heading) => <th key={heading} className="py-3 pr-4">{heading}</th>)}
+                  {["Product Eligibility", "Customer Name", "Recommended Product", "Reason", "Customer CLV", "Purchase History", "Action Suggestion"].map((heading) => <th key={heading} className="py-3 pr-4">{heading}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {visibleRecommendations.map((recommendation) => (
                   <tr key={`${recommendation.recommendation_type}-${recommendation.recommended_product}`} className="border-b border-[#EEF2F6] last:border-0">
-                    <td className="py-3 pr-4" aria-label="Eligibility unavailable" title="No validated product eligibility rules">—</td>
-                    <td className="py-3 pr-4" aria-label="Score unavailable" title="No validated recommendation score is available">—</td>
+                    <td className="py-3 pr-4 text-xs text-[#16805D]" title="product-eligibility-v1">{isID ? "Layak (aktif & tersedia)" : "Eligible (active & available)"}</td>
                     <td className="py-3 pr-4">{nextBestOffer.data.customer.customer_name}</td>
                     <td className="py-3 pr-4 font-medium">{recommendation.recommended_product}<span className="ml-1 text-xs text-[#8290A1]">({recommendation.recommendation_type})</span></td>
                     <td className="py-3 pr-4 text-xs text-[#52677F]">{describeReason(recommendation)}</td>
                     <td className="py-3 pr-4">{nextBestOffer.data.customer.stored_clv == null ? EMPTY_VALUE : formatApiCurrency(nextBestOffer.data.customer.stored_clv)}</td>
                     <td className="py-3 pr-4 text-xs">{recommendation.reason.based_on_product || EMPTY_VALUE}</td>
                     <td className="py-3 pr-4 text-xs">{isID ? `Sarankan menawarkan ${recommendation.recommended_product}; tinjau manual.` : recommendation.recommended_action}</td>
-                    <td className="py-3 pr-4 text-xs">{isID ? "— Promo aktif atau eligibility voucher tervalidasi belum tersedia." : "— No verified active promotion or voucher eligibility is available."}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           ) : (
             <p className="py-6 text-center text-sm text-[#8290A1]">{isID ? "Tidak ditemukan kandidat produk dari histori dan pola pembelian." : "No product candidates were found from purchase history and observed patterns."}</p>
+          )}
+          {nextBestOffer.data.excluded_by_product != null && (
+            <p className="mt-2 text-xs text-[#8290A1]">{isID
+              ? `Hanya item yang aktif & tersedia menurut tim Product (product-eligibility-v1); ${formatCount(nextBestOffer.data.excluded_by_product)} item nonaktif/habis tidak direkomendasikan.`
+              : `Only items Product keeps active and available (product-eligibility-v1); ${formatCount(nextBestOffer.data.excluded_by_product)} inactive/out-of-stock items are never recommended.`}</p>
           )}
         </section>
       )}
@@ -895,7 +895,6 @@ export function ProductCrossSell({ language = "English" }) {
     row.product_name_b,
     number(row.co_purchase_transactions),
     percent(row.confidence_a_to_b),
-    isID ? "Belum tersedia" : "Unavailable",
   ]);
   const combinationRows = topPairs.map((row) => [
     row.product_name_a,
@@ -949,7 +948,7 @@ export function ProductCrossSell({ language = "English" }) {
       <EvidenceTable
         title="Cross-Sell Opportunities"
         description={isID ? "Pasangan ditampilkan sebagai kandidat eksplorasi berdasarkan pembelian bersama, bukan keputusan eligibility." : "Pairs are exploratory candidates based on co-purchases, not eligibility decisions."}
-        headers={["Purchased Product", "Associated Product", "Co-purchase Transactions", "Confidence", "Product Eligibility"]}
+        headers={["Purchased Product", "Associated Product", "Co-purchase Transactions", "Confidence"]}
         rows={crossSellRows}
         language={language}
       />
@@ -997,17 +996,6 @@ export function SalesRevenueSimulator({ language = "English" }) {
   });
   const update = (key) => (event) =>
     setInputs((current) => ({ ...current, [key]: event.target.value }));
-  const fillExample = () => {
-    setInputs({
-      customerCount: "1000",
-      product: activeProducts[0]?.product_id || "",
-      conservativeRate: "5",
-      baseRate: "10",
-      bestRate: "15",
-      averageTransactionValue: "500000",
-      periodDays: "30",
-    });
-  };
   const clearInputs = () =>
     setInputs({
       customerCount: "",
@@ -1192,19 +1180,11 @@ export function SalesRevenueSimulator({ language = "English" }) {
             </ol>
             <p className="mt-3 text-xs leading-5 text-[#8290A1]">
               {isID
-                ? "Contoh asumsi: 1.000 pelanggan, rate 5% / 10% / 15%, nilai transaksi Rp500.000. Periode hanya keterangan waktu dan tidak mengubah rumus."
-                : "Example assumptions: 1,000 customers, rates 5% / 10% / 15%, and transaction value Rp500,000. The period is informational and does not change the formula."}
+                ? "Semua nilai merupakan asumsi yang dimasukkan pengguna dan bukan forecast atau rekomendasi sistem."
+                : "All values are user-entered assumptions, not a system forecast or recommendation."}
             </p>
           </div>
           <div className="flex shrink-0 gap-2">
-            <button
-              type="button"
-              onClick={fillExample}
-              disabled={catalog.loading || Boolean(catalog.error) || activeProducts.length === 0}
-              className="rounded-md bg-[#0868B2] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isID ? "Coba contoh" : "Try example"}
-            </button>
             <button
               type="button"
               onClick={clearInputs}
@@ -1339,7 +1319,7 @@ export function SalesRevenueSimulator({ language = "English" }) {
         )) : (
           <div className="flex min-h-36 items-center justify-center rounded-xl border border-dashed border-[#DCE3EC] bg-white p-5 text-center text-sm text-[#8290A1] lg:col-span-3">
             {isID
-                ? "Klik “Coba contoh” atau lengkapi semua kolom untuk melihat hasil ketiga skenario."
+              ? "Lengkapi semua asumsi untuk menghitung skenario Conservative, Base, dan Best."
               : "Complete the assumptions to calculate Conservative Case, Base Case, and Best Case."}
           </div>
         )}

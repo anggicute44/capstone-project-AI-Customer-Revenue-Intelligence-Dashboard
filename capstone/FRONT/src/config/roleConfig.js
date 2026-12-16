@@ -1,6 +1,9 @@
 import {
   Activity,
   BrainCircuit,
+  ClipboardCheck,
+  FlaskConical,
+  Gauge,
   ChartNoAxesCombined,
   CircleDollarSign,
   Database,
@@ -9,13 +12,13 @@ import {
   Megaphone,
   MessageSquare,
   Package,
+  PhoneCall,
   PieChart,
   Receipt,
   Settings,
   ShieldCheck,
   ShoppingCart,
   Target,
-  TrendingUp,
   Users,
   Wallet,
 } from "lucide-react";
@@ -35,18 +38,21 @@ const marketingSections = [
   {
     label: "Marketing",
     items: [
-      { name: "Campaign Management", icon: Megaphone },
+      { name: "Retention Journey", icon: Megaphone },
       { name: "Campaign Performance", icon: Activity },
       { name: "Audience Analytics", icon: Users },
       { name: "Channel Analytics", icon: ChartNoAxesCombined },
-      { name: "Campaign Optimization", icon: BrainCircuit },
       { name: "Next Best Offer", icon: Target },
+      { name: "Campaign Approval", icon: ClipboardCheck },
+      { name: "Experiment Builder", icon: FlaskConical },
+      { name: "Propensity Scoring", icon: Gauge },
     ],
   },
   {
     label: "System",
     items: [
       { name: "Data Operations", icon: Database },
+      { name: "AI Governance", icon: BrainCircuit },
       { name: "Audit & Logs", icon: ShieldCheck },
       { name: "Settings", icon: Settings },
     ],
@@ -70,14 +76,19 @@ const crmSections = [
       { name: "Customer Lifecycle", icon: Activity },
       { name: "Churn Intelligence", icon: BrainCircuit },
       { name: "CLV & Profitability", icon: Wallet },
-      { name: "Renewal & Retention", icon: Target },
-      { name: "Customer Action Center", icon: Users },
+      { name: "Membership & Renewal", icon: Target },
+      // "Decision Approval" (CRM approving and executing NBA contacts itself) is retired from the menu:
+      // contacts run through Marketing's campaign flow, which has the control group.
+      { name: "Propensity Scoring", icon: Gauge },
+      { name: "Complaint Management", icon: ShieldCheck },
+      { name: "Identity Resolution", icon: ShieldCheck },
     ],
   },
   {
     label: "System",
     items: [
       { name: "Data Operations", icon: Database },
+      { name: "AI Governance", icon: BrainCircuit },
       { name: "Audit & Logs", icon: ShieldCheck },
       { name: "Settings", icon: Settings },
     ],
@@ -101,14 +112,16 @@ const salesSections = [
       { name: "Revenue Analysis", icon: CircleDollarSign },
       { name: "Sales Opportunities", icon: Lightbulb },
       { name: "Next Best Offer", icon: Target },
+      { name: "RM Call Queue", icon: PhoneCall },
       { name: "Product Cross-Sell", icon: ShoppingCart },
-      { name: "Revenue Simulator", icon: TrendingUp },
+      { name: "Revenue Forecasting", icon: CircleDollarSign },
     ],
   },
   {
     label: "System",
     items: [
       { name: "Data Operations", icon: Database },
+      { name: "AI Governance", icon: BrainCircuit },
       { name: "Audit & Logs", icon: ShieldCheck },
       { name: "Settings", icon: Settings },
     ],
@@ -130,6 +143,7 @@ const productSections = [
     items: [
       { name: "Product Performance", icon: Activity },
       { name: "Product Portfolio", icon: Package },
+      { name: "Product Catalog", icon: Package },
       { name: "Product Analysis", icon: PieChart },
       { name: "Product Affinity", icon: ShoppingCart },
       { name: "Product Eligibility", icon: ShieldCheck },
@@ -140,6 +154,7 @@ const productSections = [
     label: "System",
     items: [
       { name: "Data Operations", icon: Database },
+      { name: "AI Governance", icon: BrainCircuit },
       { name: "Audit & Logs", icon: ShieldCheck },
       { name: "Settings", icon: Settings },
     ],
@@ -149,7 +164,7 @@ const productSections = [
 export const roleConfigurations = {
   Marketing: {
     sections: marketingSections,
-    defaultPage: "Campaign Management",
+    defaultPage: "Retention Journey",
     implemented: true,
   },
   CRM: {
@@ -168,3 +183,14 @@ export const roleConfigurations = {
     implemented: true,
   },
 };
+
+export function dashboardPageFor(role, requestedPage) {
+  const roleConfig = roleConfigurations[role];
+  if (!roleConfig) return "Executive Overview";
+  const availablePages = roleConfig.sections.flatMap((section) =>
+    section.items.map((item) => item.name),
+  );
+  return availablePages.includes(requestedPage)
+    ? requestedPage
+    : roleConfig.defaultPage;
+}

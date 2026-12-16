@@ -215,6 +215,10 @@ SELECT
     crm_customers.membership_tier,
     crm_customers.membership_status,
     crm_customers.registration_date AS customer_since,
+    crm_customers.total_spend AS crm_recorded_total_spend,
+    crm_customers.loyalty_points,
+    crm_customers.validity_rule,
+    crm_customers.tier_note,
     last_transaction.branch_id AS last_transaction_branch_id,
     last_transaction.branch_name AS last_transaction_branch,
     customer_spend.completed_transactions,
@@ -247,7 +251,29 @@ SELECT
     change_reason
 FROM membership_history
 WHERE customer_id = ?
-ORDER BY effective_date DESC;
+ORDER BY effective_date DESC NULLS LAST, is_current DESC NULLS LAST,
+         membership_tier, end_date DESC NULLS LAST, change_reason;
+
+-- KPI: Customer profile location
+WITH ranked_transactions AS (
+    SELECT
+        branch_id,
+        row_number() OVER (
+            ORDER BY transaction_date DESC, transaction_id DESC
+        ) AS row_number
+    FROM transactions
+    WHERE customer_id = ?
+      AND status = 'Completed'
+)
+SELECT
+    ranked_transactions.branch_id,
+    branches.branch_name,
+    branches.city,
+    branches.region,
+    branches.address
+FROM ranked_transactions
+LEFT JOIN branches USING (branch_id)
+WHERE ranked_transactions.row_number = 1;
 
 -- KPI: Customer transactions
 WITH item_totals AS (
@@ -297,6 +323,304 @@ LEFT JOIN services
 WHERE transactions.customer_id = ?
   AND transactions.transaction_id = ?
 ORDER BY transaction_items.item_type, transaction_items.item_code, transaction_items.item_name;
+
+-- API query: Customer transaction history headers
+SELECT
+    transaction_id,
+    customer_id AS source_customer_id,
+    transaction_date,
+    branch_id,
+    channel,
+    payment_method,
+    total_amount AS gross_amount,
+    discount_amount,
+    final_amount AS net_amount,
+    status AS transaction_status
+FROM transactions
+WHERE customer_id = ?;
+
+-- API query: Customer transaction history summary
+SELECT
+    count(*) AS total_transactions,
+    count(*) FILTER (WHERE status = 'Completed') AS completed_transactions,
+    sum(final_amount) FILTER (WHERE status = 'Completed') AS total_spending,
+    avg(final_amount) FILTER (WHERE status = 'Completed') AS average_transaction_value,
+    min(transaction_date) FILTER (WHERE status = 'Completed') AS first_transaction_date,
+    max(transaction_date) FILTER (WHERE status = 'Completed') AS last_transaction_date
+FROM transactions
+WHERE customer_id = ?;
+
+-- API query: Customer transaction status options
+SELECT DISTINCT status
+FROM transactions
+WHERE customer_id = ?
+ORDER BY status;
+
+-- API query: Customer transaction branch options
+SELECT DISTINCT transactions.branch_id, branches.branch_name
+FROM transactions
+LEFT JOIN branches USING (branch_id)
+WHERE transactions.customer_id = ?
+ORDER BY branches.branch_name NULLS LAST, transactions.branch_id;
+
+-- API query: Customer transaction detail
+SELECT
+    transaction_id,
+    customer_id AS original_customer_id,
+    transaction_date,
+    branch_id,
+    branches.branch_name,
+    transactions.channel,
+    transactions.payment_method,
+    transactions.total_amount AS gross_amount,
+    transactions.discount_amount,
+    transactions.final_amount AS net_amount,
+    transactions.status AS transaction_status
+FROM transactions
+LEFT JOIN branches USING (branch_id)
+WHERE customer_id = ? AND transaction_id = ?;
+
+-- API query: Customer transaction detail items
+SELECT
+    transaction_items.item_type,
+    transaction_items.item_code,
+    transaction_items.item_name AS product_service_name,
+    CASE
+        WHEN upper(transaction_items.item_type) = 'PRODUCT' THEN products.category
+        WHEN upper(transaction_items.item_type) = 'SERVICE' THEN services.category
+        ELSE NULL
+    END AS category,
+    transaction_items.quantity,
+    transaction_items.unit_price,
+    transaction_items.subtotal AS item_subtotal
+FROM transaction_items
+LEFT JOIN products
+  ON upper(transaction_items.item_type) = 'PRODUCT'
+ AND products.product_id = transaction_items.item_code
+LEFT JOIN services
+  ON upper(transaction_items.item_type) = 'SERVICE'
+ AND services.service_id = transaction_items.item_code
+WHERE transaction_items.transaction_id = ?
+ORDER BY transaction_items.item_type, transaction_items.item_code,
+         transaction_items.item_name, transaction_items.quantity,
+         transaction_items.unit_price, transaction_items.subtotal;
+
+-- API query: Customer purchase history
+SELECT
+    upper(transaction_items.item_type) AS item_type,
+    transaction_items.item_code,
+    transaction_items.item_name AS product_service_name,
+    CASE
+        WHEN upper(transaction_items.item_type) = 'PRODUCT' THEN products.category
+        WHEN upper(transaction_items.item_type) = 'SERVICE' THEN services.category
+        ELSE NULL
+    END AS category,
+    sum(transaction_items.quantity) AS total_quantity_purchased,
+    count(DISTINCT transactions.transaction_id) AS purchase_frequency,
+    sum(transaction_items.subtotal) AS total_item_subtotal,
+    max(transactions.transaction_date) AS last_purchase_date
+FROM transactions
+JOIN transaction_items USING (transaction_id)
+LEFT JOIN products
+  ON upper(transaction_items.item_type) = 'PRODUCT'
+ AND products.product_id = transaction_items.item_code
+LEFT JOIN services
+  ON upper(transaction_items.item_type) = 'SERVICE'
+ AND services.service_id = transaction_items.item_code
+WHERE transactions.customer_id = ?
+  AND transactions.status = 'Completed'
+GROUP BY upper(transaction_items.item_type), transaction_items.item_code,
+         transaction_items.item_name,
+         CASE
+             WHEN upper(transaction_items.item_type) = 'PRODUCT' THEN products.category
+             WHEN upper(transaction_items.item_type) = 'SERVICE' THEN services.category
+             ELSE NULL
+         END;
+
+-- API query: Customer monthly spending trend
+WITH monthly AS (
+    SELECT
+        date_trunc('month', transaction_date)::DATE AS period_start,
+        sum(final_amount) AS monthly_spending,
+        count(*) AS monthly_transaction_count,
+        avg(final_amount) AS average_transaction_value
+    FROM transactions
+    WHERE customer_id = ?
+      AND status = 'Completed'
+      AND TRUE
+    GROUP BY date_trunc('month', transaction_date)::DATE
+),
+with_previous AS (
+    SELECT
+        monthly.*,
+        lag(period_start) OVER (ORDER BY period_start) AS previous_period,
+        lag(monthly_spending) OVER (ORDER BY period_start) AS previous_spending
+    FROM monthly
+)
+SELECT
+    period_start,
+    monthly_spending,
+    monthly_transaction_count,
+    average_transaction_value,
+    CASE
+        WHEN period_start = previous_period + INTERVAL '1 month'
+         AND previous_spending <> 0
+        THEN (monthly_spending - previous_spending) / previous_spending
+        ELSE NULL
+    END AS spending_growth
+FROM with_previous
+ORDER BY period_start;
+
+-- API query: Customer purchase behavior distribution
+SELECT
+    upper(transaction_items.item_type) AS item_type,
+    count(*) AS line_item_count,
+    count(DISTINCT transaction_items.transaction_id) AS transaction_count,
+    sum(transaction_items.quantity) AS total_quantity,
+    sum(transaction_items.subtotal) AS total_item_subtotal
+FROM transactions
+JOIN transaction_items USING (transaction_id)
+WHERE transactions.customer_id = ?
+  AND transactions.status = 'Completed'
+GROUP BY upper(transaction_items.item_type)
+ORDER BY upper(transaction_items.item_type);
+
+-- API query: Customer purchase branch frequency
+SELECT
+    transactions.branch_id,
+    branches.branch_name,
+    count(*) AS completed_transaction_count
+FROM transactions
+LEFT JOIN branches USING (branch_id)
+WHERE transactions.customer_id = ?
+  AND transactions.status = 'Completed'
+GROUP BY transactions.branch_id, branches.branch_name
+ORDER BY completed_transaction_count DESC, branches.branch_name NULLS LAST,
+         transactions.branch_id;
+
+-- API query: Customer intelligence source values
+WITH ranked_features AS (
+    SELECT
+        customer_id,
+        recency,
+        frequency,
+        monetary,
+        ntile(5) OVER (
+            ORDER BY recency DESC, customer_id
+        ) AS recency_quintile,
+        ntile(5) OVER (
+            ORDER BY frequency, customer_id
+        ) AS frequency_quintile,
+        ntile(5) OVER (
+            ORDER BY monetary, customer_id
+        ) AS monetary_quintile
+    FROM dataset_churn_features
+    WHERE recency IS NOT NULL
+      AND frequency IS NOT NULL
+      AND monetary IS NOT NULL
+),
+historical AS (
+    SELECT
+        customer_id,
+        count(DISTINCT transaction_id) AS completed_transactions,
+        sum(final_amount) AS historical_spending,
+        avg(final_amount) AS average_transaction_value,
+        min(transaction_date) AS first_transaction_date,
+        max(transaction_date) AS last_transaction_date
+    FROM transactions
+    WHERE status = 'Completed'
+    GROUP BY customer_id
+),
+cutoff AS (
+    SELECT max(transaction_date) AS observation_cutoff
+    FROM transactions
+),
+churn AS (
+    SELECT
+        customer_id,
+        churn_prob,
+        churn_pred
+    FROM dataset_churn_predicted
+)
+SELECT
+    historical.completed_transactions,
+    historical.historical_spending,
+    historical.average_transaction_value,
+    historical.first_transaction_date,
+    historical.last_transaction_date,
+    cutoff.observation_cutoff,
+    ranked_features.recency,
+    ranked_features.frequency,
+    ranked_features.monetary,
+    ranked_features.recency_quintile,
+    ranked_features.frequency_quintile,
+    ranked_features.monetary_quintile,
+    ranked_features.recency_quintile
+        + ranked_features.frequency_quintile
+        + ranked_features.monetary_quintile AS descriptive_rfm_score,
+    churn.churn_prob,
+    churn.churn_pred,
+    hasil_clv_per_pelanggan.CLV AS stored_clv,
+    hasil_clv_per_pelanggan.last_trx,
+    hasil_clv_per_pelanggan.first_trx,
+    hasil_clv_per_pelanggan.frequency AS clv_source_frequency,
+    hasil_clv_per_pelanggan.monetary AS clv_source_monetary,
+    hasil_clv_per_pelanggan.unique_products,
+    hasil_clv_per_pelanggan.tenure_days,
+    hasil_clv_per_pelanggan.avg_order_value,
+    hasil_clv_per_pelanggan.AOV,
+    hasil_clv_per_pelanggan.tenure_years,
+    hasil_clv_per_pelanggan.freq_per_year
+FROM crm_customers
+LEFT JOIN historical USING (customer_id)
+CROSS JOIN cutoff
+LEFT JOIN ranked_features USING (customer_id)
+LEFT JOIN churn USING (customer_id)
+LEFT JOIN hasil_clv_per_pelanggan USING (customer_id)
+WHERE crm_customers.customer_id = ?;
+
+-- API query: Customer intelligence consistency
+WITH actual_rfm AS (
+    SELECT
+        customer_id,
+        date_diff(
+            'day',
+            max(transaction_date),
+            (SELECT max(transaction_date) FROM transactions)
+        ) AS recency,
+        count(DISTINCT transaction_id) AS frequency,
+        sum(final_amount) AS monetary
+    FROM transactions
+    WHERE status = 'Completed'
+    GROUP BY customer_id
+)
+SELECT
+    (SELECT count(*) FROM actual_rfm) AS customers_with_actual_rfm,
+    (SELECT count(*) FROM dataset_churn_features) AS customers_with_stored_features,
+    (SELECT count(*) FROM dataset_churn_predicted) AS customers_with_churn_predictions,
+    (SELECT count(*) FROM hasil_clv_per_pelanggan) AS customers_with_stored_clv,
+    count(*) FILTER (
+        WHERE actual_rfm.recency <> features.recency
+           OR actual_rfm.frequency <> features.frequency
+           OR actual_rfm.monetary <> features.monetary
+    ) AS rfm_mismatches,
+    count(*) FILTER (
+        WHERE predicted.churn_prob IS NULL
+           OR predicted.churn_pred IS NULL
+    ) AS churn_output_incomplete,
+    count(*) FILTER (
+        WHERE abs(features.churn_probability - predicted.churn_prob) > 1e-12
+    ) AS churn_feature_prediction_mismatches,
+    count(*) FILTER (
+        WHERE features.churn_prediction IS DISTINCT FROM predicted.churn_pred
+    ) AS churn_class_mismatches,
+    count(*) FILTER (
+        WHERE clv.CLV IS NULL
+    ) AS clv_missing
+FROM actual_rfm
+LEFT JOIN dataset_churn_features features USING (customer_id)
+LEFT JOIN dataset_churn_predicted predicted USING (customer_id)
+LEFT JOIN hasil_clv_per_pelanggan clv USING (customer_id);
 
 -- KPI: Customer purchased products
 SELECT

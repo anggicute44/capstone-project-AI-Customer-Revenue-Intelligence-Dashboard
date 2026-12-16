@@ -1,0 +1,337 @@
+{
+  "design": {
+    "train_cutoff": "2025-12-31",
+    "test_cutoff": "2026-03-31",
+    "score_cutoff": "2026-06-29",
+    "label": "churn = tidak ada transaksi Completed dalam 90 hari setelah cutoff",
+    "features": [
+      "recency",
+      "frequency",
+      "monetary",
+      "avg_order_value",
+      "tenure_days",
+      "unique_products",
+      "avg_days_between_trx",
+      "recency_to_avg_gap"
+    ]
+  },
+  "rows": {
+    "train": 32551,
+    "test": 41486,
+    "scored": 50000
+  },
+  "churn_rate": {
+    "train": 0.3367,
+    "test": 0.5039
+  },
+  "best_C": 10,
+  "cv_roc_auc": 0.9225,
+  "models": {
+    "logistic_regression": {
+      "accuracy": 0.8157,
+      "precision": 0.7961,
+      "recall": 0.8525,
+      "f1": 0.8234,
+      "confusion_matrix": {
+        "tn": 16019,
+        "fp": 4563,
+        "fn": 3083,
+        "tp": 17821
+      },
+      "roc_auc": 0.9091,
+      "pr_auc": 0.9272
+    },
+    "baseline_majority_no_churn": {
+      "accuracy": 0.4961,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "confusion_matrix": {
+        "tn": 20582,
+        "fp": 0,
+        "fn": 20904,
+        "tp": 0
+      }
+    },
+    "baseline_rule_recency_gt_60": {
+      "accuracy": 0.7437,
+      "precision": 0.853,
+      "recall": 0.5938,
+      "f1": 0.7002,
+      "confusion_matrix": {
+        "tn": 18442,
+        "fp": 2140,
+        "fn": 8491,
+        "tp": 12413
+      }
+    },
+    "baseline_lr_recency_only": {
+      "accuracy": 0.7497,
+      "precision": 0.8157,
+      "recall": 0.6502,
+      "f1": 0.7236,
+      "confusion_matrix": {
+        "tn": 17511,
+        "fp": 3071,
+        "fn": 7312,
+        "tp": 13592
+      },
+      "roc_auc": 0.8148,
+      "pr_auc": 0.846
+    }
+  },
+  "coefficients_standardized": {
+    "recency": 1.248,
+    "frequency": 1.5712,
+    "monetary": 0.0568,
+    "avg_order_value": -0.0684,
+    "tenure_days": -0.3748,
+    "unique_products": 0.1054,
+    "avg_days_between_trx": 0.4626,
+    "recency_to_avg_gap": 5.659
+  },
+  "artifacts": {
+    "model_version": "lr-cutoff-2026-06-29",
+    "scaler_mean": {
+      "recency": 49.93981751712697,
+      "frequency": 8.241160025805659,
+      "monetary": 3781586.777917729,
+      "avg_order_value": 459296.8124470987,
+      "tenure_days": 187.27452305612732,
+      "unique_products": 18.925962336026544,
+      "avg_days_between_trx": 20.071126229176304,
+      "recency_to_avg_gap": 9.520911233494607
+    },
+    "scaler_scale": {
+      "recency": 64.46827651822306,
+      "frequency": 4.288771823641203,
+      "monetary": 2181610.557637011,
+      "avg_order_value": 143785.66640938935,
+      "tenure_days": 103.08024782065391,
+      "unique_products": 9.723402059427793,
+      "avg_days_between_trx": 18.31734925449806,
+      "recency_to_avg_gap": 29.034205573174418
+    },
+    "intercept": 0.9740508885066448,
+    "train_score_histogram": [
+      7607,
+      6394,
+      3625,
+      2277,
+      1634,
+      1301,
+      1110,
+      1031,
+      1187,
+      6385
+    ],
+    "train_feature_quantiles": {
+      "recency": [
+        2.0,
+        6.0,
+        10.0,
+        16.0,
+        23.0,
+        34.0,
+        51.0,
+        82.0,
+        142.0
+      ],
+      "frequency": [
+        3.0,
+        4.0,
+        6.0,
+        7.0,
+        8.0,
+        9.0,
+        10.0,
+        12.0,
+        14.0
+      ],
+      "monetary": [
+        1100022.0,
+        1794669.0,
+        2396116.0000000005,
+        2959189.0,
+        3527312.0,
+        4136407.0,
+        4804504.0,
+        5621439.0,
+        6737343.0
+      ],
+      "avg_order_value": [
+        298157.4,
+        350655.0,
+        387661.75,
+        419229.22222222225,
+        449335.125,
+        479797.625,
+        513736.5454545455,
+        556614.0,
+        626209.4545454546
+      ],
+      "tenure_days": [
+        44.0,
+        81.0,
+        117.0,
+        151.0,
+        188.0,
+        224.0,
+        259.0,
+        294.0,
+        329.0
+      ],
+      "unique_products": [
+        6.0,
+        10.0,
+        13.0,
+        16.0,
+        18.0,
+        21.0,
+        24.0,
+        27.0,
+        32.0
+      ],
+      "avg_days_between_trx": [
+        2.4444444444444446,
+        5.6,
+        8.833333333333357,
+        12.333333333333334,
+        16.0,
+        20.272727272727273,
+        25.0,
+        31.0,
+        41.0
+      ],
+      "recency_to_avg_gap": [
+        0.11538461538461539,
+        0.2916666666666667,
+        0.5042735042735045,
+        0.7822222222222223,
+        1.1428571428571428,
+        1.7647058823529411,
+        3.0,
+        6.804123711340206,
+        21.461538461538463
+      ]
+    },
+    "train_feature_deciles_share": 0.1,
+    "score_histogram": [
+      295,
+      1689,
+      2515,
+      2656,
+      2824,
+      3022,
+      3325,
+      3839,
+      4749,
+      25086
+    ]
+  },
+  "calibration_test": [
+    {
+      "bin": "0.0-0.1",
+      "n": 3603,
+      "mean_predicted": 0.0572,
+      "observed_rate": 0.0364
+    },
+    {
+      "bin": "0.1-0.2",
+      "n": 5084,
+      "mean_predicted": 0.1489,
+      "observed_rate": 0.1098
+    },
+    {
+      "bin": "0.2-0.3",
+      "n": 4247,
+      "mean_predicted": 0.2486,
+      "observed_rate": 0.1815
+    },
+    {
+      "bin": "0.3-0.4",
+      "n": 3367,
+      "mean_predicted": 0.3487,
+      "observed_rate": 0.2352
+    },
+    {
+      "bin": "0.4-0.5",
+      "n": 2801,
+      "mean_predicted": 0.4485,
+      "observed_rate": 0.2967
+    },
+    {
+      "bin": "0.5-0.6",
+      "n": 2416,
+      "mean_predicted": 0.5477,
+      "observed_rate": 0.3853
+    },
+    {
+      "bin": "0.6-0.7",
+      "n": 2246,
+      "mean_predicted": 0.6486,
+      "observed_rate": 0.4831
+    },
+    {
+      "bin": "0.7-0.8",
+      "n": 2183,
+      "mean_predicted": 0.751,
+      "observed_rate": 0.5776
+    },
+    {
+      "bin": "0.8-0.9",
+      "n": 2550,
+      "mean_predicted": 0.8518,
+      "observed_rate": 0.7482
+    },
+    {
+      "bin": "0.9-1.0",
+      "n": 12989,
+      "mean_predicted": 0.9838,
+      "observed_rate": 0.9728
+    }
+  ],
+  "segment_performance_test": [
+    {
+      "segment": "membership_tier=Bronze",
+      "n": 16616,
+      "churn_rate": 0.4992,
+      "accuracy": 0.7873,
+      "precision": 0.738,
+      "recall": 0.8896,
+      "f1": 0.8067,
+      "confusion_matrix": {
+        "tn": 5703,
+        "fp": 2619,
+        "fn": 916,
+        "tp": 7378
+      },
+      "roc_auc": 0.9076,
+      "pr_auc": 0.9297
+    },
+    {
+      "segment": "membership_tier=Platinum",
+      "n": 24870,
+      "churn_rate": 0.507,
+      "accuracy": 0.8347,
+      "precision": 0.8431,
+      "recall": 0.8282,
+      "f1": 0.8355,
+      "confusion_matrix": {
+        "tn": 10316,
+        "fp": 1944,
+        "fn": 2167,
+        "tp": 10443
+      },
+      "roc_auc": 0.9188,
+      "pr_auc": 0.933
+    }
+  ],
+  "leakage_test": {
+    "as_of": "2026-03-31",
+    "customers": 200,
+    "future_rows_injected": 200,
+    "features_unchanged": true,
+    "rule": "Fitur hanya membaca transaksi pada atau sebelum tanggal cutoff."
+  }
+}

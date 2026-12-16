@@ -219,19 +219,7 @@ export default function GovernanceAudit({ language = "English" }) {
 
         <ApiState loading={audit.loading} error={audit.error} retry={audit.retry} language={language} />
 
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric
-            icon={ClipboardList}
-            label={isID ? "DECISION OUTPUT" : "DECISION OUTPUT"}
-            value={decisionOutput?.value == null ? unavailable : countDisplay(decisionOutput.value, language)}
-            note={isID ? "Tidak ada tabel keputusan aktual yang tervalidasi." : "No validated actual decision-output table is available."}
-          />
-          <Metric
-            icon={AlertTriangle}
-            label={isID ? "WIN-BACK NOT ELIGIBLE" : "WIN-BACK NOT ELIGIBLE"}
-            value={winbackCount?.value == null ? unavailable : countDisplay(winbackCount.value, language)}
-            note={isID ? "Aturan dan keluaran win-back tervalidasi tidak tersedia." : "Validated win-back rules and outputs are unavailable."}
-          />
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Metric
             icon={MessageSquareWarning}
             label={isID ? "OPEN COMPLAINTS" : "OPEN COMPLAINTS"}

@@ -13,6 +13,9 @@ export default function ModuleIntro({
         ? description.id
         : description.en;
 
+  // Keep page intros short: show only the first sentence.
+  const firstSentence = (resolvedDescription || "").split(/(?<=[.!?])\s+/)[0];
+
   return (
     <header
       className={`flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-[#D5E5F4] bg-gradient-to-r from-[#EAF3FC] to-[#F8FBFF] px-5 py-4 shadow-sm sm:px-7 sm:py-5 ${className}`}
@@ -23,7 +26,7 @@ export default function ModuleIntro({
         </p>
         <h1 className="text-3xl font-semibold text-[#102A43]">{title}</h1>
         <p className="mt-2 max-w-4xl text-sm leading-6 text-[#52677F]">
-          {resolvedDescription}
+          {firstSentence}
         </p>
       </div>
       {actions && <div className="shrink-0">{actions}</div>}

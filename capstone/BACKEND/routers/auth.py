@@ -1,12 +1,16 @@
 """Authentication and account-role endpoints."""
 
 from datetime import datetime, timezone
+from dataclasses import replace
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from auth_service import (
     authenticate,
+    authenticate_shared,
+    is_shared_user,
+    shared_account,
     create_access_token,
     create_demo_access_token,
     get_current_user,
@@ -23,6 +27,7 @@ from config import (
     AUTH_COOKIE_SECURE,
     AUTH_TOKEN_TTL_SECONDS,
     DEMO_LOGIN_ENABLED,
+    PUBLIC_DEMO,
 )
 from routers.common import ApiEnvelope
 from schemas.auth import LoginRequest, RoleSwitchRequest
@@ -34,13 +39,15 @@ def _user_payload(user: AuthUser) -> dict[str, Any]:
     dashboard_roles = (
         ["marketing", "crm", "sales", "product"]
         if user.is_demo and DEMO_LOGIN_ENABLED
-        else [user.role]
+        else list(user.dashboard_roles)
     )
     return {
         "email": user.email,
         "role": user.role,
         "dashboard_roles": dashboard_roles,
-        "is_demo": user.is_demo,
+        # On the public site the shared login is treated like a demo session in the
+        # UI, so private contact data stays hidden.
+        "is_demo": user.is_demo or (PUBLIC_DEMO and is_shared_user(user)),
     }
 
 
@@ -71,12 +78,19 @@ def _set_auth_cookie(
     dependencies=[Depends(require_trusted_origin)],
 )
 def login(request: LoginRequest, response: Response) -> dict[str, Any]:
-    user = authenticate(request.email, request.password.get_secret_value())
-    if request.requested_role is not None and request.requested_role != user.role:
+    user = authenticate_shared(
+        request.email, request.password.get_secret_value(), request.requested_role
+    ) or authenticate(request.email, request.password.get_secret_value())
+    if (
+        request.requested_role is not None
+        and request.requested_role not in user.dashboard_roles
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="The selected department is not authorized for this account.",
         )
+    if request.requested_role is not None:
+        user = replace(user, role=request.requested_role)
     access_token, expires_at = create_access_token(user)
     expires_in = _set_auth_cookie(response, access_token, expires_at)
     response.headers["Cache-Control"] = "no-store"
@@ -146,7 +160,7 @@ def logout(
     response: Response,
     user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
-    if not increment_token_version(user.user_id):
+    if not (PUBLIC_DEMO and user.is_demo) and not is_shared_user(user) and not increment_token_version(user.user_id):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="The session is no longer valid.",
@@ -179,7 +193,11 @@ def switch_role(
     user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
     if user.is_demo:
-        updated_user = update_demo_session_role(user.user_id, request.role)
+        updated_user = (
+            replace(user, role=request.role, token_version=user.token_version + 1)
+            if PUBLIC_DEMO
+            else update_demo_session_role(user.user_id, request.role)
+        )
         if updated_user is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -200,15 +218,22 @@ def switch_role(
             "status": "OK",
         }
 
-    if request.role != user.role:
+    if request.role not in user.dashboard_roles:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Role changes require an operator to update the registered account.",
+            detail="This account does not have permission to access the selected department.",
         )
+    active_user = replace(user, role=request.role)
+    access_token, expires_at = create_access_token(active_user)
+    expires_in = _set_auth_cookie(response, access_token, expires_at)
     response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return {
         "success": True,
-        "data": {"user": _user_payload(user)},
-        "message": "The account role is unchanged.",
+        "data": {
+            "user": _user_payload(active_user),
+            "expires_in": expires_in,
+        },
+        "message": "Dashboard role changed.",
         "status": "OK",
     }

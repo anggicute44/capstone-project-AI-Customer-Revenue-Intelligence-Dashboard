@@ -1,6 +1,7 @@
 """Password verification, short-lived JWTs, and role authorization."""
 
 from datetime import datetime, timedelta, timezone
+from dataclasses import replace
 import secrets
 from typing import Any, Callable
 
@@ -24,8 +25,14 @@ from config import (
     AUTH_TOKEN_TTL_SECONDS,
     CORS_ORIGINS,
     DEMO_LOGIN_ENABLED,
+    PUBLIC_DEMO,
+    SHARED_ACCOUNT_FILE,
     get_auth_secret,
 )
+from functools import lru_cache
+import json
+from urllib.parse import urlsplit
+import uuid
 
 DEMO_DASHBOARD_ROLES = frozenset({"marketing", "crm", "sales", "product"})
 _password_hasher = PasswordHasher()
@@ -33,8 +40,69 @@ _dummy_password_hash = _password_hasher.hash(secrets.token_urlsafe(32))
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
+SHARED_PREFIX = "shared:"
+
+
+@lru_cache(maxsize=1)
+def shared_account() -> dict[str, str] | None:
+    """The team's shared login, if BACKEND/shared_account.json exists."""
+    try:
+        data = json.loads(SHARED_ACCOUNT_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data.get("email"), str) or not isinstance(data.get("password_hash"), str):
+        return None
+    return {"email": data["email"].strip().casefold(), "password_hash": data["password_hash"],
+            "default_role": data.get("default_role", "crm")}
+
+
+DEMO_ACCOUNTS_FILE = SHARED_ACCOUNT_FILE.with_name("demo_accounts.json")
+
+
+@lru_cache(maxsize=1)
+def shared_accounts() -> dict[str, dict[str, str]]:
+    """All shared logins by email: the team account plus the per-department demo accounts
+    (BACKEND/demo_accounts.json, argon2 hashes only), the same ones the team's Vercel site used."""
+    accounts: dict[str, dict[str, str]] = {}
+    main = shared_account()
+    if main is not None:
+        accounts[main["email"]] = main
+    try:
+        extra = json.loads(DEMO_ACCOUNTS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        extra = []
+    for item in extra if isinstance(extra, list) else []:
+        if isinstance(item, dict) and isinstance(item.get("email"), str) and isinstance(item.get("password_hash"), str):
+            email = item["email"].strip().casefold()
+            accounts.setdefault(email, {"email": email, "password_hash": item["password_hash"],
+                                        "default_role": item.get("default_role", "crm")})
+    return accounts
+
+
+def is_shared_user(user: AuthUser) -> bool:
+    return user.user_id.startswith(SHARED_PREFIX)
+
+
+def authenticate_shared(email: str, password: str, requested_role: str | None) -> AuthUser | None:
+    """Return a stateless user for the shared account, None if the email is not it."""
+    account = shared_accounts().get(email.strip().casefold())
+    if account is None:
+        return None
+    try:
+        _password_hasher.verify(account["password_hash"], password)
+    except argon2_exceptions.VerificationError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Email atau password salah.") from None
+    role = requested_role or account["default_role"]
+    return AuthUser(user_id=f"{SHARED_PREFIX}{uuid.uuid4()}", email=account["email"], role=role,
+                    password_hash="", is_active=True, token_version=0, is_demo=False,
+                    roles=tuple(sorted(DEMO_DASHBOARD_ROLES)))
+
+
 def require_trusted_origin(request: Request) -> None:
     origin = request.headers.get("origin", "").rstrip("/")
+    if PUBLIC_DEMO and origin and urlsplit(origin).netloc == request.headers.get("host", ""):
+        return  # same-origin request from the bundled frontend
     if not origin or origin not in CORS_ORIGINS:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -87,7 +155,13 @@ def create_access_token(
         "aud": AUTH_TOKEN_AUDIENCE,
         "ver": user.token_version,
         "demo": user.is_demo,
+        "role": user.role,
     }
+    if user.is_demo and PUBLIC_DEMO:
+        claims["email"] = user.email
+    if is_shared_user(user):
+        claims["email"] = user.email
+        claims["shared"] = True
     token = jwt.encode(claims, get_auth_secret(), algorithm="HS256")
     return token, expires_at
 
@@ -102,7 +176,11 @@ def create_demo_access_token(email: str, role: str) -> tuple[AuthUser, str, date
         )
     expires_delta = timedelta(seconds=AUTH_TOKEN_TTL_SECONDS)
     expires_at = datetime.now(timezone.utc) + expires_delta
-    user = create_demo_session(email, role, expires_at)
+    if PUBLIC_DEMO:
+        user = AuthUser(user_id=f"demo-{uuid.uuid4()}", email=email, role=role, password_hash="",
+                        is_active=True, token_version=0, is_demo=True)
+    else:
+        user = create_demo_session(email, role, expires_at)
     token, token_expires_at = create_access_token(user, expires_delta=expires_delta)
     return user, token, token_expires_at
 
@@ -155,10 +233,28 @@ def get_current_user(
     ):
         raise _unauthorized()
 
+    if claims.get("shared") is True:
+        account = shared_accounts().get(str(claims.get("email", "")))
+        role = claims.get("role")
+        if (account is None or claims.get("email") != account["email"]
+                or not user_id.startswith(SHARED_PREFIX) or role not in DEMO_DASHBOARD_ROLES):
+            raise _unauthorized()
+        return AuthUser(user_id=user_id, email=account["email"], role=role, password_hash="",
+                        is_active=True, token_version=token_version, is_demo=False,
+                        roles=tuple(sorted(DEMO_DASHBOARD_ROLES)))
     if is_demo:
         if not DEMO_LOGIN_ENABLED:
             raise _unauthorized()
-        user = get_demo_user_by_id(user_id)
+        if PUBLIC_DEMO:
+            email = claims.get("email")
+            role = claims.get("role")
+            if not isinstance(email, str) or role not in DEMO_DASHBOARD_ROLES:
+                raise _unauthorized()
+            user = AuthUser(user_id=user_id, email=email, role=role, password_hash="",
+                            is_active=True, token_version=token_version, is_demo=True,
+                            roles=tuple(sorted(DEMO_DASHBOARD_ROLES)))
+        else:
+            user = get_demo_user_by_id(user_id)
     else:
         user = get_user_by_id(user_id)
     if (
@@ -168,7 +264,10 @@ def get_current_user(
         or user.token_version != token_version
     ):
         raise _unauthorized()
-    return user
+    active_role = claims.get("role", user.role)
+    if not isinstance(active_role, str) or active_role not in user.dashboard_roles:
+        raise _unauthorized()
+    return replace(user, role=active_role)
 
 
 def require_roles(

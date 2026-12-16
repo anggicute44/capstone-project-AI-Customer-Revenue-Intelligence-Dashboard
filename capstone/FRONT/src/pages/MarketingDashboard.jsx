@@ -249,7 +249,9 @@ export function MarketingOverview({ language = "English" }) {
     "Total Completed Revenue": campaignRevenue.data
       ? formatCurrency(campaignRevenue.data.overall_revenue)
       : undefined,
-    "Campaign Revenue Contribution": EMPTY_VALUE,
+    "Campaign Revenue Contribution": campaignRevenue.data?.attribution_available
+      ? formatPercent(campaignRevenue.data.revenue_contribution_pct)
+      : EMPTY_VALUE,
   };
   const metrics = [
     {
@@ -333,7 +335,7 @@ export function MarketingOverview({ language = "English" }) {
                 ? campaignRevenue.loading
                 : overview.loading
             }
-            unavailable={label === "Campaign Revenue Contribution"}
+            unavailable={label === "Campaign Revenue Contribution" && !campaignRevenue.data?.attribution_available}
           />
         ))}
       </section>
@@ -488,12 +490,7 @@ export function MarketingOverview({ language = "English" }) {
                           {language === "Bahasa Indonesia"
                             ? audienceSegments.data.definitions_note_id
                             : audienceSegments.data.definitions_note}
-                          {" "}
-                          {language === "Bahasa Indonesia"
-                            ? "Batas loyal berbasis median monetary:"
-                            : "Loyalty monetary threshold (cohort median):"}
-                          {" "}
-                          {formatCurrency(audienceSegments.data.parameters.loyal_monetary_threshold)}
+
                         </p>
                       </details>
                     </div>
@@ -729,11 +726,11 @@ export function AudienceAnalytics({ language = "English" }) {
     ["At-Risk Customer Distribution", "Distribusi pelanggan dengan risiko churn.", "Distribution of customers by churn risk."],
     ["Marketing Audience Insights", "Insight audiens yang dapat membantu perencanaan target campaign.", "Audience insights to support campaign targeting."],
   ];
-  const sources = ["crm_customers", "transactions", "membership_history", "dataset_churn_predicted", "hasil_clv_per_pelanggan", "dataset_churn_features"];
+  const sources = ["lifecycle_results", "rfm_results", "clv_results", "churn_predictions", "crm_customers"];
   const insightData = audience.data?.insights;
   const largestSegment = insightData?.largest_lifecycle_segment;
-  const highestClv = insightData?.highest_clv_quintile;
-  const predictedChurn = insightData?.predicted_churn_class_1;
+  const highestClv = insightData?.highest_clv_tier;
+  const predictedChurn = insightData?.very_high_churn;
   return (
     <div className="space-y-6">
       <PageHeader language={language} title="Audience Analytics" description={{ id: "Pahami karakteristik dan nilai pelanggan untuk perencanaan audiens campaign.", en: "Understand customer characteristics and value to plan campaign audiences." }} />
@@ -760,18 +757,21 @@ export function AudienceAnalytics({ language = "English" }) {
             </div>
           ) : title === "RFM Segment Distribution" ? (
             <div className="space-y-3">
-              <ApiChart data={audience.data?.rfm_score_distribution} categoryKey="rfm_score" series={[{ key: "customer_count", name: isID ? "Pelanggan" : "Customers", color: "#1455A0" }]} language={language} />
+              <ApiChart data={audience.data?.rfm_segment_distribution} categoryKey="rfm_segment" series={[{ key: "customer_count", name: isID ? "Pelanggan" : "Customers", color: "#1455A0" }]} language={language} />
               <p className="text-xs leading-5 text-[#8290A1]">
                 {isID ? audience.data?.rfm_definition_note_id : audience.data?.rfm_definition_note}
               </p>
             </div>
           ) : title === "At-Risk Customer Distribution" ? (
-            <ApiChart data={churn.data?.class_distribution} categoryKey="churn_pred" series={[{ key: "customers", name: "Scored customers", color: "#B7791F" }]} language={language} />
+            <div className="space-y-3">
+              <ApiChart data={audience.data?.churn_band_distribution} categoryKey="band" series={[{ key: "customers", name: isID ? "Pelanggan" : "Customers", color: "#B7791F" }]} language={language} />
+              <p className="text-xs leading-5 text-[#8290A1]">{audience.data?.churn_band_rule} · {isID ? "band sama dengan halaman CRM Churn; NOT_SCORED = > 180 hari tanpa transaksi." : "same bands as the CRM Churn page; NOT_SCORED = > 180 days without a purchase."}</p>
+            </div>
           ) : title === "Marketing Audience Insights" ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <article className="rounded-lg bg-[#F7F9FC] p-4">
                 <p className="text-xs font-semibold text-[#5A6B80]">
-                  {isID ? "Segmen deskriptif terbesar" : "Largest descriptive segment"}
+                  {isID ? "Lifecycle terbesar" : "Largest lifecycle stage"}
                 </p>
                 <p className="mt-2 font-semibold text-[#011D3F]">
                   {largestSegment?.segment || EMPTY_VALUE}
@@ -784,10 +784,10 @@ export function AudienceAnalytics({ language = "English" }) {
               </article>
               <article className="rounded-lg bg-[#F7F9FC] p-4">
                 <p className="text-xs font-semibold text-[#5A6B80]">
-                  {isID ? "Rata-rata CLV tertinggi" : "Highest average CLV"}
+                  {isID ? "Tier CLV tertinggi" : "Top CLV tier"}
                 </p>
                 <p className="mt-2 font-semibold text-[#011D3F]">
-                  {highestClv ? `Q${highestClv.quintile}` : EMPTY_VALUE}
+                  {highestClv ? `${highestClv.label} · ${formatCount(highestClv.customer_count)}` : EMPTY_VALUE}
                 </p>
                 <p className="mt-1 text-xs text-[#8290A1]">
                   {highestClv
@@ -797,7 +797,7 @@ export function AudienceAnalytics({ language = "English" }) {
               </article>
               <article className="rounded-lg bg-[#F7F9FC] p-4">
                 <p className="text-xs font-semibold text-[#5A6B80]">
-                  {isID ? "Prediksi churn = 1" : "Stored churn prediction = 1"}
+                  {isID ? "Risiko churn VERY_HIGH" : "VERY_HIGH churn risk"}
                 </p>
                 <p className="mt-2 font-semibold text-[#011D3F]">
                   {predictedChurn
@@ -812,8 +812,8 @@ export function AudienceAnalytics({ language = "English" }) {
               </article>
               <p className="text-xs leading-5 text-[#8290A1] sm:col-span-3">
                 {isID
-                  ? "Insight dihitung dari segmentasi deskriptif, CLV tersimpan, dan kelas prediksi churn tersimpan; ini bukan rekomendasi targeting atau keputusan campaign."
-                  : "Insights are computed from descriptive segments, stored CLV, and stored churn classes; they are not targeting recommendations or campaign decisions."}
+                  ? "Insight dihitung dari lifecycle, tier CLV, dan band churn yang sama dengan halaman CRM; ini bukan rekomendasi targeting atau keputusan campaign."
+                  : "Insights use the same lifecycle, CLV tier and churn band as the CRM pages; they are not targeting recommendations or campaign decisions."}
               </p>
             </div>
           ) : (
@@ -1144,8 +1144,26 @@ function RoleBranchRegionalIntelligence({ language = "English", role = "Marketin
   const branchIntelligence = useApi(
     isMarketing
       ? "/api/marketing/branch-intelligence"
-      : "/api/crm/branch-intelligence",
+      : isProduct
+        ? "/api/product/branches"
+        : "/api/crm/branch-intelligence",
   );
+  const productBranchMetrics = isProduct
+    ? Object.values(
+        (branchIntelligence.data || []).reduce((metrics, row) => {
+          const current = metrics[row.branch_id] || {
+            branch_id: row.branch_id,
+            branch_name: row.branch_name,
+            product_item_revenue: 0,
+            units_sold: 0,
+          };
+          current.product_item_revenue += Number(row.product_item_revenue || 0);
+          current.units_sold += Number(row.units_sold || 0);
+          metrics[row.branch_id] = current;
+          return metrics;
+        }, {}),
+      )
+    : [];
   const panels = isCRM
     ? [
       ["Customer Distribution by Branch", "Distribusi pelanggan berdasarkan branch.", "Customer distribution by branch."],
@@ -1216,7 +1234,7 @@ function RoleBranchRegionalIntelligence({ language = "English", role = "Marketin
               : "Shared branch overview for the active role.",
         }}
       />
-      {isCRM || isMarketing ? (
+      {isCRM || isMarketing || isProduct ? (
         <>
           <ApiState
             loading={branchIntelligence.loading}
@@ -1226,7 +1244,9 @@ function RoleBranchRegionalIntelligence({ language = "English", role = "Marketin
               !branchIntelligence.error &&
               !(isCRM
                 ? branchIntelligence.data?.branch_metrics?.length
-                : branchIntelligence.data?.campaign_performance?.length)
+                : isProduct
+                  ? branchIntelligence.data?.length
+                  : branchIntelligence.data?.campaign_performance?.length)
             }
             retry={branchIntelligence.retry}
             language={language}
@@ -1273,6 +1293,13 @@ function RoleBranchRegionalIntelligence({ language = "English", role = "Marketin
               : "Branch data and this role's integration are unavailable.",
           }}
         />
+      )}
+      {isProduct && (
+        <p className="rounded-lg border border-[#C7D8E8] bg-[#EDF4FA] p-4 text-xs leading-5 text-[#52677F]">
+          {language === "Bahasa Indonesia"
+            ? "Performa produk per cabang memakai subtotal item dan quantity dari transaksi Completed; nilainya bukan final_amount atau profit."
+            : "Product performance by branch uses item subtotals and quantities from Completed transactions; these values are not final_amount or profit."}
+        </p>
       )}
       <div className="rounded-lg border border-[#E3E8EF] bg-white p-4">
         <SourceNote language={language} sources={sources} />
@@ -1350,13 +1377,50 @@ function RoleBranchRegionalIntelligence({ language = "English", role = "Marketin
                 </p>
               </div>
             ) : isCRM && title === "Lifecycle Distribution by Branch" ? (
-              <DataUnavailable
-                language={language}
-                detail={{
-                  id: "Sumber lifecycle dan definisi segmentasi yang tervalidasi belum tersedia. Membership tidak digunakan sebagai pengganti lifecycle.",
-                  en: "No validated lifecycle source or segmentation definition is available. Membership is not used as a lifecycle substitute.",
-                }}
-              />
+              branchIntelligence.data?.customer_lifecycle?.rows ? (
+                <div className="space-y-3">
+                  <div className="max-h-96 overflow-auto">
+                    <table className="w-full min-w-[640px] text-left text-xs">
+                      <thead className="sticky top-0 bg-[#F7F9FC] text-[#52677F]">
+                        <tr>
+                          <th className="px-2 py-2">{language === "Bahasa Indonesia" ? "Cabang" : "Branch"}</th>
+                          {branchIntelligence.data.customer_lifecycle.stages.map((stage) => (
+                            <th key={stage} className="px-2 py-2">{stage.replace(" Customers", "")}</th>
+                          ))}
+                          <th className="px-2 py-2">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {branchIntelligence.data.customer_lifecycle.rows.map((row) => (
+                          <tr key={row.branch_name} className="border-t border-[#E3E8EF]">
+                            <td className="px-2 py-2 font-medium text-[#102A43]">{row.branch_name}</td>
+                            {branchIntelligence.data.customer_lifecycle.stages.map((stage) => (
+                              <td key={stage} className="px-2 py-2">
+                                {formatCount(row[stage])}
+                                <span className="ml-1 text-[#8290A1]">({row.total ? ((row[stage] / row.total) * 100).toFixed(0) : 0}%)</span>
+                              </td>
+                            ))}
+                            <td className="px-2 py-2 font-medium">{formatCount(row.total)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="text-xs leading-5 text-[#8290A1]">
+                    {language === "Bahasa Indonesia"
+                      ? "Stage lifecycle sama dengan halaman Customer Lifecycle (lifecycle_rules.json); Golden ID gabungan dihitung sekali. Cabang = cabang transaksi selesai terakhir pelanggan."
+                      : branchIntelligence.data?.definitions?.lifecycle}
+                  </p>
+                </div>
+              ) : (
+                <DataUnavailable
+                  language={language}
+                  detail={{
+                    id: branchIntelligence.data?.customer_lifecycle?.reason || "Sumber lifecycle belum tersedia di hasil.duckdb.",
+                    en: branchIntelligence.data?.customer_lifecycle?.reason || "Lifecycle source unavailable in hasil.duckdb.",
+                  }}
+                />
+              )
             ) : isMarketing && title === "Campaign Performance by Branch" ? (
               <ApiChart
                 data={branchIntelligence.data?.campaign_performance}
@@ -1387,6 +1451,20 @@ function RoleBranchRegionalIntelligence({ language = "English", role = "Marketin
                 data={branchIntelligence.data?.campaign_performance}
                 categoryKey="branch_name"
                 series={[{ key: "conversion_events", name: language === "Bahasa Indonesia" ? "Event konversi" : "Conversion events", color: "#B7791F" }]}
+                language={language}
+              />
+            ) : isProduct && title === "Product Revenue by Branch" ? (
+              <ApiChart
+                data={productBranchMetrics}
+                categoryKey="branch_name"
+                series={[{ key: "product_item_revenue", name: language === "Bahasa Indonesia" ? "Revenue item produk" : "Product item revenue", color: "#0868B2" }]}
+                language={language}
+              />
+            ) : isProduct && title === "Product Sales by Branch" ? (
+              <ApiChart
+                data={productBranchMetrics}
+                categoryKey="branch_name"
+                series={[{ key: "units_sold", name: language === "Bahasa Indonesia" ? "Unit terjual" : "Units sold", color: "#16805D" }]}
                 language={language}
               />
             ) : null}

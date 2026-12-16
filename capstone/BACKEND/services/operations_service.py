@@ -628,7 +628,23 @@ def get_overview() -> dict[str, Any]:
         },
     ]
 
+    try:  # the models hasil.duckdb actually uses, from the AI Governance registry
+        from services import governance_service
+
+        registered = [m for m in governance_service.list_models()["data"]["items"] if m["status"] == "ACTIVE"]
+    except Exception:
+        registered = []
     model_registry = [
+        {
+            "name": m["model_type"].replace("_", " ").title(),
+            "version": m["version"],
+            "date": str(m["updated_at"])[:10],
+            "status": "Active",
+            "detail": f"{m['algorithm']}. Evaluation evidence and validation history are in AI Governance > Models.",
+            "detail_id": f"{m['algorithm']}. Bukti evaluasi dan riwayat validasi ada di AI Governance > Model.",
+        }
+        for m in registered
+    ] or [
         {
             "name": "Churn Prediction Model",
             "version": "Metadata unavailable",
@@ -666,6 +682,13 @@ def get_overview() -> dict[str, Any]:
             ),
         },
     ]
+
+    if registered:
+        model_registry.append({
+            "name": "Renewal Decision Engine", "version": "Configuration unavailable", "date": "Not recorded",
+            "status": "Unavailable", "detail": _RENEWAL_UNAVAILABLE_REASON,
+            "detail_id": "Tidak ada konfigurasi aturan renewal tervalidasi atau tabel keluaran keputusan.",
+        })
 
     open_complaints = (
         int(complaint_summary["open_complaints"])

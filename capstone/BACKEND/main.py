@@ -24,7 +24,14 @@ from routers import (
     operations,
     product,
     sales,
+    insights,
+    governance,
+    workflow,
 )
+from services.identity_resolution_service import initialize_golden_customer_ids
+from workflow_store import initialize_workflow_store
+from services.governance_service import seed_governance
+from team_data_bootstrap import apply_churn_cutoff, auto_import_team_outputs, seed_demo_workflow
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("vteki.api")
@@ -34,11 +41,17 @@ logger = logging.getLogger("vteki.api")
 async def lifespan(_: FastAPI):
     validate_auth_configuration()
     initialize_auth_store()
+    auto_import_team_outputs()
+    apply_churn_cutoff()
     connection = connect_database(read_only=True)
     try:
         connection.execute("SELECT 1")
     finally:
         connection.close()
+    initialize_golden_customer_ids()
+    initialize_workflow_store()
+    seed_governance()
+    seed_demo_workflow()
     yield
 
 
@@ -46,7 +59,8 @@ app = FastAPI(
     title="V-TEKI Customer & Revenue Intelligence API",
     version="1.0.0",
     description=(
-        "Read-only analytics API backed by the validated DuckDB Phase 2 queries. "
+        "DuckDB analytics sources remain read-only. Provisional identity IDs and "
+        "CRM identity-review events are stored separately in SQLite. "
         "Undecided business metrics are explicitly marked UNAVAILABLE."
     ),
     lifespan=lifespan,
@@ -68,6 +82,9 @@ for router in (
     crm.router,
     sales.router,
     product.router,
+    insights.router,
+    workflow.router,
+    governance.router,
 ):
     app.include_router(router)
 

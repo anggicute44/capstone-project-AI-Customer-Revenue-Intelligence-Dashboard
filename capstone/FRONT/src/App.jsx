@@ -7,21 +7,42 @@ import CampaignStudio from "./pages/CampaignStudio";
 import CLVProfitability from "./pages/CLVProfitability";
 import DataAIOperations from "./pages/DataAIOperations";
 import GovernanceAudit from "./pages/GovernanceAudit";
-import Experiments from "./pages/Experiments";
 import RevenueSimulator from "./pages/RevenueSimulator";
 import SettingsPage from "./pages/SettingsPage";
 import AskTheData from "./pages/AskTheData";
 import CampaignManagement from "./pages/CampaignManagement";
+import FeatureAvailabilityPage from "./pages/FeatureAvailabilityPage";
+import IdentityResolution from "./pages/IdentityResolution";
+import DecisionWorkflow from "./pages/DecisionWorkflow";
+import CampaignWorkflow from "./pages/CampaignWorkflow";
+import RetentionJourney from "./pages/RetentionJourney";
+import RmCallQueue from "./pages/RmCallQueue";
+import Experiments from "./pages/Experiments";
+import AiGovernance from "./pages/AiGovernance";
+import ProductCatalog from "./pages/ProductCatalog";
+import PropensityScoring from "./pages/PropensityScoring";
+import {
+  ChurnPage,
+  ClvPage,
+  ComplaintPage,
+  CrmOverviewPage,
+  ForecastPage,
+  LifecyclePage,
+  MembershipPage,
+  SegmentationPage,
+} from "./pages/CrmInsights";
+import { FEATURE_READINESS } from "./data/featureReadiness";
 import {
   CRMOverview,
   CRMSegmentation,
   CRMLifecycle,
   CRMChurnIntelligence,
   CRMCLVProfitability,
-  CRMRenewalRetention,
   CRMCustomerActionCenter,
 } from "./pages/CRMDashboard";
+import CRMMembershipRenewal from "./pages/CRMMembershipRenewal";
 import {
+  dashboardPageFor,
   roleConfigurations,
   roles,
 } from "./config/roleConfig";
@@ -54,7 +75,6 @@ import {
   ProductPortfolio,
 } from "./pages/ProductDashboard";
 import LocalizedContent from "./i18n/LocalizedContent";
-import PublicDemoDashboard from "./pages/PublicDemoDashboard";
 import {
   Users,
   PieChart,
@@ -120,7 +140,6 @@ function roleLabelFromApi(role) {
 }
 
 const ACTIVE_DASHBOARD_STORAGE_KEY = "vteki-active-dashboard-v1";
-const PUBLIC_DEMO_MODE = import.meta.env.VITE_PUBLIC_DEMO_MODE === "true";
 
 function dashboardRolesForUser(user) {
   const allowedRoles = Array.isArray(user.dashboard_roles)
@@ -165,17 +184,6 @@ function updateDashboardUrl(role, page, replace = false) {
   } else {
     window.history.pushState({ dashboard: role, page }, "", url);
   }
-}
-
-function dashboardPageFor(role, requestedPage) {
-  const roleConfig = roleConfigurations[role];
-  if (!roleConfig) return "Executive Overview";
-  const availablePages = roleConfig.sections.flatMap((section) =>
-    section.items.map((item) => item.name),
-  );
-  return availablePages.includes(requestedPage)
-    ? requestedPage
-    : roleConfig.defaultPage;
 }
 
 const dashboardRoleIcons = {
@@ -357,6 +365,11 @@ const SEARCH_PAGE_META = {
     id: "Rencanakan optimasi campaign dan audiens berbasis data.",
     keywords: ["campaign", "kampanye", "optimization", "optimasi", "audience", "audiens", "recommendation", "rekomendasi"],
   },
+  "RM Call Queue": {
+    en: "Call tasks for Sales / RM: treatment customers whose NBA action is a retention call.",
+    id: "Tugas telepon untuk Sales / RM: pelanggan treatment dengan aksi NBA telepon retensi.",
+    keywords: ["rm", "telepon", "call", "antrean", "queue", "sales", "retensi", "tugas"],
+  },
   "Next Best Offer": {
     en: "Review eligible, consent-aware product offer recommendations.",
     id: "Tinjau rekomendasi penawaran produk yang memperhatikan eligibility dan consent.",
@@ -372,6 +385,11 @@ const SEARCH_PAGE_META = {
     id: "Tinjau tahap dan perubahan lifecycle pelanggan.",
     keywords: ["customer", "pelanggan", "lifecycle", "siklus", "stage", "tahap"],
   },
+  "Retention Journey": {
+    en: "One session: CRM at-risk list → campaign → consent, frequency & complaint filter → AI message → treatment vs control → incremental revenue → audit.",
+    id: "Satu sesi: daftar berisiko CRM → campaign → saring consent, frekuensi & komplain → pesan AI → treatment vs control → revenue inkremental → audit.",
+    keywords: ["retention", "retensi", "journey", "sesi", "demo", "campaign", "kampanye", "churn", "treatment", "control", "audit"],
+  },
   "Churn Intelligence": {
     en: "Review churn risk and customer retention signals.",
     id: "Tinjau risiko churn dan sinyal retensi pelanggan.",
@@ -382,9 +400,9 @@ const SEARCH_PAGE_META = {
     id: "Tinjau customer lifetime value dan profitabilitas.",
     keywords: ["clv", "customer lifetime value", "profitability", "profitabilitas", "value", "nilai"],
   },
-  "Renewal & Retention": {
-    en: "Review renewal opportunities and retention activity.",
-    id: "Tinjau peluang renewal dan aktivitas retensi.",
+  "Membership & Renewal": {
+    en: "Review recorded memberships and validated renewal outputs.",
+    id: "Tinjau membership aktual dan output renewal yang tervalidasi.",
     keywords: ["renewal", "retention", "perpanjangan", "retensi", "customer", "pelanggan"],
   },
   "Customer Action Center": {
@@ -412,11 +430,6 @@ const SEARCH_PAGE_META = {
     id: "Tinjau peluang cross-sell produk.",
     keywords: ["product", "produk", "cross sell", "cross-sell", "sales", "penjualan"],
   },
-  "Revenue Simulator": {
-    en: "Simulate revenue using assumptions entered by the user.",
-    id: "Simulasikan pendapatan menggunakan asumsi yang dimasukkan pengguna.",
-    keywords: ["revenue", "pendapatan", "simulator", "simulation", "simulasi"],
-  },
   "Product Performance": {
     en: "Review product sales and performance measures.",
     id: "Tinjau penjualan dan ukuran kinerja produk.",
@@ -426,6 +439,11 @@ const SEARCH_PAGE_META = {
     en: "Explore the product and service catalogue.",
     id: "Tinjau katalog produk dan layanan.",
     keywords: ["product", "produk", "portfolio", "portofolio", "catalogue", "catalog", "katalog"],
+  },
+  "Product Catalog": {
+    en: "Add products and services, record stock, activate or deactivate items.",
+    id: "Tambah produk dan layanan, catat stok, aktifkan atau nonaktifkan item.",
+    keywords: ["product", "produk", "stock", "stok", "tambah", "add", "catalog", "katalog", "inventory"],
   },
   "Product Analysis": {
     en: "Review product sales, value, and category analysis.",
@@ -451,6 +469,11 @@ const SEARCH_PAGE_META = {
     en: "Review data operations and pipeline status.",
     id: "Tinjau operasi data dan status pipeline.",
     keywords: ["data", "operations", "operasi", "pipeline"],
+  },
+  "AI Governance": {
+    en: "Model registry, drift, features, data quality, privacy and identity merge.",
+    id: "Registri model, drift, feature, kualitas data, privasi, dan merge identitas.",
+    keywords: ["model", "drift", "feature", "governance", "privasi", "kualitas", "merge", "refund"],
   },
   "Audit & Logs": {
     en: "Review governance, audit, and activity logs.",
@@ -1271,6 +1294,7 @@ function Dashboard({
   const [activePage, setActivePage] = useState(() =>
     dashboardPageFor(activeRole, readDashboardRoute().page),
   );
+  const [requestedCustomerGoldenId, setRequestedCustomerGoldenId] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(
     () => window.innerWidth >= 768,
   );
@@ -1447,7 +1471,11 @@ function Dashboard({
     setActivePage(page);
     updateDashboardUrl(activeRole, page, replace);
     if (window.innerWidth < 768) setSidebarOpen(false);
+  };  const openCustomer = (goldenCustomerId) => {
+    setRequestedCustomerGoldenId(goldenCustomerId);
+    navigateToPage("Customers");
   };
+
 
   const selectDashboard = async (nextRole) => {
     if (
@@ -1526,7 +1554,7 @@ function Dashboard({
   const renderPage = () => {
     switch (visiblePage) {
       case "Executive Overview":
-        if (activeRole === "CRM") return <CRMOverview language={language} />;
+        if (activeRole === "CRM") return <CrmOverviewPage language={language} onNavigate={navigateToPage} />;
         if (activeRole === "Sales") return <SalesOverview language={language} />;
         if (activeRole === "Product") return <ProductOverview language={language} />;
         return activeRole === "Marketing"
@@ -1538,6 +1566,8 @@ function Dashboard({
             language={language}
             role={activeRole}
             isDemo={user.is_demo === true}
+            initialGoldenCustomerId={requestedCustomerGoldenId}
+            onInitialCustomerClose={() => setRequestedCustomerGoldenId(null)}
           />
         );
       case "Customer 360":
@@ -1553,15 +1583,28 @@ function Dashboard({
       case "Branch & Regional Intelligence":
         return <BranchRegionalIntelligence language={language} role={activeRole} />;
       case "Customer Segmentation":
-        return <CRMSegmentation language={language} />;
+        return <SegmentationPage language={language} onOpenCustomer={openCustomer} onNavigate={navigateToPage} />;
       case "Customer Lifecycle":
-        return <CRMLifecycle language={language} />;
+        return <LifecyclePage language={language} onOpenCustomer={openCustomer} onNavigate={navigateToPage} />;
       case "Churn Intelligence":
-        return <CRMChurnIntelligence language={language} />;
-      case "Renewal & Retention":
-        return <CRMRenewalRetention language={language} />;
+        return <ChurnPage language={language} onOpenCustomer={openCustomer} onNavigate={navigateToPage} />;
+      case "Membership & Renewal":
+        return <MembershipPage language={language} onOpenCustomer={openCustomer} onNavigate={navigateToPage} />;
       case "Customer Action Center":
         return <CRMCustomerActionCenter language={language} />;
+      case "Identity Resolution":
+        return <IdentityResolution language={language} />;
+      case "Decision Approval":
+        return <DecisionWorkflow language={language} onNavigate={navigateToPage} />;
+      case "Retention Journey":
+        return <RetentionJourney language={language} onNavigate={navigateToPage} />;
+      case "Campaign Approval":
+        return <CampaignWorkflow language={language} onNavigate={navigateToPage} role={activeRole} />;
+      case "Experiment Builder":
+      case "Experiment Results":
+        return <Experiments language={language} onNavigate={navigateToPage} role={activeRole} />;
+      case "Propensity Scoring":
+        return <PropensityScoring language={language} onNavigate={navigateToPage} role={activeRole} />;
       case "Campaign Management":
         return <CampaignManagement language={language} />;
       case "Campaign Performance":
@@ -1582,12 +1625,18 @@ function Dashboard({
         return <SalesRevenueAnalysis language={language} />;
       case "Sales Opportunities":
         return <SalesOpportunities language={language} />;
+      case "Revenue Forecasting":
+        return <ForecastPage language={language} />;
+      case "RM Call Queue":
+        return <RmCallQueue language={language} role={activeRole} onOpenCustomer={openCustomer} />;
       case "Product Cross-Sell":
         return <ProductCrossSell language={language} />;
       case "Product Performance":
         return <ProductPerformance language={language} />;
       case "Product Portfolio":
         return <ProductPortfolio language={language} />;
+      case "Product Catalog":
+        return <ProductCatalog language={language} role={activeRole} />;
       case "Product Analysis":
         return <ProductAnalysis language={language} />;
       case "Product Affinity":
@@ -1596,6 +1645,22 @@ function Dashboard({
         return <ProductEligibility language={language} />;
       case "Product Insights":
         return <ProductInsights language={language} />;
+      case "Product Strategy":
+        return (
+          <FeatureAvailabilityPage
+            language={language}
+            title="Product Strategy"
+            description={{
+              id: "Pantau strategi produk setelah aturan, penawaran, dan hasil konversi memiliki sumber backend yang dapat diaudit.",
+              en: "Monitor product strategy once rules, offers, and conversion outcomes have auditable backend sources.",
+            }}
+            items={FEATURE_READINESS.product.filter((item) =>
+              ["Cross-sell/upsell propensity and product matching", "Next-best offer and offer explainability", "Product conversion and strategy monitoring"].includes(item.name),
+            )}
+          />
+        );
+      case "Complaint Management":
+        return <ComplaintPage language={language} onOpenCustomer={openCustomer} />;
       case "Segments":
         return <Segments language={language} />;
       case "Campaign Optimisation":
@@ -1604,10 +1669,8 @@ function Dashboard({
         return <CampaignStudio language={language} />;
       case "CLV & Profitability":
         return activeRole === "CRM"
-          ? <CRMCLVProfitability language={language} />
+          ? <ClvPage language={language} onOpenCustomer={openCustomer} onNavigate={navigateToPage} />
           : <CLVProfitability language={language} />;
-      case "Experiments":
-        return <Experiments language={language} />;
       case "Revenue Simulator":
         return activeRole === "Sales"
           ? <SalesRevenueSimulator language={language} />
@@ -1615,6 +1678,8 @@ function Dashboard({
       case "Data & AI Operations":
       case "Data Operations":
         return <DataAIOperations language={language} />;
+      case "AI Governance":
+        return <AiGovernance language={language} />;
       case "Governance & Audit":
       case "Audit & Logs":
         return <GovernanceAudit language={language} />;
@@ -2016,7 +2081,7 @@ function Dashboard({
                   </span>
                 )}
                 <span className="rounded-full border border-[#D8E5F5] bg-[#EAF2FF] px-3 py-1.5 text-xs font-semibold tracking-[0.08em] text-[#1455A0]">
-                  {user.is_demo
+                  {user.is_demo && user.email !== "vteki@gmail.com"
                     ? isID
                       ? "LOGIN DEMO"
                       : "DEMO LOGIN"
@@ -2151,11 +2216,12 @@ function AuthenticatedApp() {
       setUser(null);
       setAuthStatus("anonymous");
       setAuthNotice(
-        "Your session expired or is no longer valid. Please sign in again.",
+        "Sesi berakhir. Silakan masuk lagi.",
       );
     };
     window.addEventListener("vteki:unauthorized", handleUnauthorized);
 
+    const hadSession = Boolean(getAuthSession());
     getCurrentUser()
       .then((response) => {
         const account = response.data.user;
@@ -2175,8 +2241,11 @@ function AuthenticatedApp() {
         clearAuthSession();
         setUser(null);
         setAuthStatus("anonymous");
+        // First visit (no saved session): show the login form without a warning.
         setAuthNotice(
-          "Your session expired or is no longer valid. Please sign in again.",
+          hadSession
+            ? "Sesi berakhir. Silakan masuk lagi."
+            : "",
         );
       });
 
@@ -2233,12 +2302,10 @@ function AuthenticatedApp() {
 
   const handleRoleChange = useCallback(async (requestedRole) => {
     if (!user || !dashboardRolesForUser(user).includes(requestedRole)) return;
-    if (user.is_demo) {
-      const response = await requestRoleSwitch(requestedRole.toLowerCase());
-      const account = response.data.user;
-      saveAuthSession(response.data.expires_in);
-      setUser({ ...account, role: roleLabelFromApi(account.role) });
-    }
+    const response = await requestRoleSwitch(requestedRole.toLowerCase());
+    const account = response.data.user;
+    saveAuthSession(response.data.expires_in);
+    setUser({ ...account, role: roleLabelFromApi(account.role) });
     setActiveDashboard(requestedRole);
     saveDashboardRole(requestedRole);
   }, [user]);
@@ -2275,7 +2342,6 @@ function AuthenticatedApp() {
 }
 
 function App() {
-  if (PUBLIC_DEMO_MODE) return <PublicDemoDashboard />;
   return <AuthenticatedApp />;
 }
 

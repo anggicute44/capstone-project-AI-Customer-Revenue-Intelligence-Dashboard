@@ -76,13 +76,14 @@ def get_overview(date_range: DateRange) -> dict[str, Any]:
         {
             "catalog_summary": catalog[0],
             "sales_summary": sales[0],
-            "product_eligibility": unavailable_metric(
-                "Product Eligibility",
-                "No validated customer-product eligibility rules or output table exists.",
-            ),
+            "product_eligibility": {
+                "name": "Product Eligibility", "available": True, "status": "AVAILABLE", "value": "product-eligibility-v1",
+                "source": "Product Catalog (status aktif & stok) + riwayat transaksi",
+                "reason": "Item aktif, stok tersedia, kategori pernah dibeli, item belum dibeli 90 hari. "
+                          "Lihat menu Product Eligibility.",
+            },
         },
         "Catalog counts and completed product-line sales are based on DuckDB data.",
-        status="PARTIAL",
     )
 
 
@@ -593,12 +594,14 @@ def get_insights(date_range: DateRange) -> dict[str, Any]:
             "observed_customer_product_purchases": observed_customer_purchases,
             "product_growth_opportunities": growth_opportunities,
             "customer_product_preferences": customer_purchase_summary,
-            "product_eligibility": unavailable_metric(
-                "Product Eligibility",
-                "No validated customer-product eligibility rules or output table exists.",
-            ),
+            "product_eligibility": {
+                "name": "Product Eligibility", "available": True, "status": "AVAILABLE",
+                "value": "product-eligibility-v1",
+                "reason": "Item aktif, stok tersedia, kategori pernah dibeli, item belum dibeli 90 hari. "
+                          "Lihat menu Product Eligibility.",
+            },
             "recommendations": manual_recommendation_review,
         },
-        "Insights include period-based revenue changes, observed customer purchase counts, and manual association candidates; eligibility remains unavailable.",
+        "Insights include period-based revenue changes, observed customer purchase counts, and manual association candidates; eligibility follows product-eligibility-v1.",
         status="PARTIAL",
     )
