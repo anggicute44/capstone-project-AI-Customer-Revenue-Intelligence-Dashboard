@@ -278,11 +278,55 @@ def churn_predictions(customer_ids: list[str]) -> dict[str, dict[str, Any]]:
 def prediction_for(customer_id: str) -> dict[str, Any]:
     crm_id = _crm_id(customer_id)
     found = churn_predictions([crm_id]).get(crm_id)
-    if not found:
+    if found and found.get("score") is None:
+        found = _rescored_prediction(crm_id, found) or found
+    if not found or found.get("score") is None:
         return {"success": True, "data": {"customer_id": crm_id, "status": "NOT_SCORED",
-                                          "reason": "Pelanggan belum punya transaksi sebelum tanggal prediksi."},
+                                          "reason": _not_scored_reason(crm_id, found)},
                 "message": "Not scored.", "status": "PARTIAL"}
     return {"success": True, "data": found, "message": "Churn prediction with reason codes.", "status": "OK"}
+
+
+def _not_scored_reason(crm_id: str, found: dict[str, Any] | None) -> str:
+    if not found:
+        return "Pelanggan belum punya transaksi sebelum tanggal prediksi."
+    try:
+        from golden_ids import pending_customer_ids
+
+        if crm_id in set(pending_customer_ids()):
+            return "Identitas pelanggan masih dalam antrean review; skor ditahan sampai reviewer memutuskan."
+    except Exception:
+        pass
+    return "Tidak diskor: lebih dari 180 hari tanpa transaksi (di luar populasi model)."
+
+
+def _rescored_prediction(crm_id: str, base: dict[str, Any]) -> dict[str, Any] | None:
+    """Score from the stored model after a manual identity decision (scoring only, no retraining)."""
+    try:
+        from golden_ids import crm_customers_for_golden_id, get_golden_customer_id_map, pending_customer_ids
+        from services import rescore_service
+
+        if crm_id in set(pending_customer_ids()) or not rescore_service.artifacts_available():
+            return None
+        golden = get_golden_customer_id_map([crm_id]).get(crm_id)
+        if not golden:
+            return None
+        result = rescore_service.latest([golden]).get(golden)
+        if result is None:
+            crm_ids = crm_customers_for_golden_id(golden) or [crm_id]
+            result = rescore_service.score_customer(crm_ids)
+        churn = result.get("churn") or {}
+        if churn.get("score") is None:
+            return None
+        return {**base, "score": churn["score"], "band": churn["band"],
+                "reason_codes": [{"feature": f"reason_{i}", "text": t}
+                                 for i, t in enumerate(churn.get("reasons") or [], start=1)],
+                "model_version": churn.get("model_version") or base.get("model_version"),
+                "model_status": base.get("model_status") if base.get("model_version") else "ACTIVE",
+                "golden_customer_id": golden, "rescored": True,
+                "rescore_note": "Diskor ulang dengan model tersimpan setelah keputusan identitas (tanpa melatih ulang)."}
+    except Exception:
+        return None
 
 
 def _crm_id(customer_id: str) -> str:
@@ -926,7 +970,8 @@ def decision_trace(customer_id: str, *, user: AuthUser, purpose: str) -> dict[st
     with connection() as conn:
         fversions = {r["feature_name"]: r["version"] for r in rows(
             conn, "SELECT feature_name, version FROM feature_registry WHERE status = 'ACTIVE'")}
-    prediction = churn_predictions([crm_id]).get(crm_id)
+    _pred = prediction_for(crm_id)["data"]
+    prediction = _pred if _pred.get("score") is not None else None
     decisions = workflow._fetch_decisions(" WHERE d.crm_customer_id = ?", [crm_id], limit=1)
     decision = decisions[0] if decisions else None
     policy = workflow.evaluate_policy([decision])[decision["decision_id"]] if decision else None
@@ -954,7 +999,8 @@ def decision_trace(customer_id: str, *, user: AuthUser, purpose: str) -> dict[st
          "detail": {"values": {k: v for k, v in (feats[0] if feats else {}).items()
                                if k not in ("customer_id", "churn_prob", "churn_pred")}, "versions": fversions}},
         {"step": "3. Prediksi", "summary": (f"Churn {prediction['score']:.0%} ({prediction['band']}), model "
-                                            f"{prediction['model_version']}") if prediction else "Belum diskor",
+                                            f"{prediction['model_version']}")
+                                           if prediction and prediction.get("score") is not None else "Belum diskor",
          "detail": prediction},
         {"step": "4. Keputusan", "summary": (f"NBA: {decision['selected_action']} via {decision['recommended_channel']}"
                                              + (f"; override ke {overrides[-1]['new_action']}" if overrides and
