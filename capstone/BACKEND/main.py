@@ -26,6 +26,8 @@ from routers import (
     sales,
     insights,
     governance,
+    platform,
+    admin,
     workflow,
 )
 from services.identity_resolution_service import initialize_golden_customer_ids
@@ -85,6 +87,8 @@ for router in (
     insights.router,
     workflow.router,
     governance.router,
+    platform.router,
+    admin.router,
 ):
     app.include_router(router)
 

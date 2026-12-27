@@ -14,7 +14,6 @@ const TABS = [
   { key: "features", id: "Feature", en: "Features" },
   { key: "quality", id: "Kualitas Data", en: "Data Quality" },
   { key: "privacy", id: "Privasi & Aturan", en: "Privacy & Rules" },
-  { key: "identity", id: "Merge Identitas", en: "Identity Merge" },
   { key: "revenue", id: "Refund", en: "Refunds" },
 ];
 
@@ -401,7 +400,7 @@ export default function AiGovernance({ language = "English" }) {
         eyebrow="SYSTEM · AI GOVERNANCE"
         title={isID ? "Tata Kelola AI" : "AI Governance"}
         description={{
-          id: "Registri model dan feature, drift, kualitas data, atribut terbatas, log akses, merge identitas, dan refund.",
+          id: "Registri model dan feature, drift, kualitas data, atribut terbatas, log akses, dan refund.",
           en: "Model and feature registries, drift, data quality, restricted attributes, access log, identity merge and refunds.",
         }}
       />

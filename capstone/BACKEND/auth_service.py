@@ -34,7 +34,7 @@ import json
 from urllib.parse import urlsplit
 import uuid
 
-DEMO_DASHBOARD_ROLES = frozenset({"marketing", "crm", "sales", "product"})
+DEMO_DASHBOARD_ROLES = frozenset({"marketing", "crm", "sales", "product", "admin"})
 _password_hasher = PasswordHasher()
 _dummy_password_hash = _password_hasher.hash(secrets.token_urlsafe(32))
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -52,8 +52,9 @@ def shared_account() -> dict[str, str] | None:
         return None
     if not isinstance(data.get("email"), str) or not isinstance(data.get("password_hash"), str):
         return None
+    # akun tim (presentasi): boleh pindah ke semua dashboard
     return {"email": data["email"].strip().casefold(), "password_hash": data["password_hash"],
-            "default_role": data.get("default_role", "crm")}
+            "default_role": data.get("default_role", "crm"), "roles": tuple(sorted(DEMO_DASHBOARD_ROLES))}
 
 
 DEMO_ACCOUNTS_FILE = SHARED_ACCOUNT_FILE.with_name("demo_accounts.json")
@@ -74,8 +75,10 @@ def shared_accounts() -> dict[str, dict[str, str]]:
     for item in extra if isinstance(extra, list) else []:
         if isinstance(item, dict) and isinstance(item.get("email"), str) and isinstance(item.get("password_hash"), str):
             email = item["email"].strip().casefold()
+            role = item.get("default_role", "crm")
+            # akun per departemen: terkunci di dashboard departemennya sendiri
             accounts.setdefault(email, {"email": email, "password_hash": item["password_hash"],
-                                        "default_role": item.get("default_role", "crm")})
+                                        "default_role": role, "roles": (role,)})
     return accounts
 
 
@@ -96,7 +99,7 @@ def authenticate_shared(email: str, password: str, requested_role: str | None) -
     role = requested_role or account["default_role"]
     return AuthUser(user_id=f"{SHARED_PREFIX}{uuid.uuid4()}", email=account["email"], role=role,
                     password_hash="", is_active=True, token_version=0, is_demo=False,
-                    roles=tuple(sorted(DEMO_DASHBOARD_ROLES)))
+                    roles=tuple(account["roles"]))
 
 
 def require_trusted_origin(request: Request) -> None:
@@ -237,11 +240,11 @@ def get_current_user(
         account = shared_accounts().get(str(claims.get("email", "")))
         role = claims.get("role")
         if (account is None or claims.get("email") != account["email"]
-                or not user_id.startswith(SHARED_PREFIX) or role not in DEMO_DASHBOARD_ROLES):
+                or not user_id.startswith(SHARED_PREFIX) or role not in account["roles"]):
             raise _unauthorized()
         return AuthUser(user_id=user_id, email=account["email"], role=role, password_hash="",
                         is_active=True, token_version=token_version, is_demo=False,
-                        roles=tuple(sorted(DEMO_DASHBOARD_ROLES)))
+                        roles=tuple(account["roles"]))
     if is_demo:
         if not DEMO_LOGIN_ENABLED:
             raise _unauthorized()

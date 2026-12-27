@@ -33,8 +33,8 @@ export default function PropensityScoring({ language = "English", onNavigate, ro
         eyebrow="CUSTOMER INTELLIGENCE · PROPENSITY"
         title="Propensity Scoring"
         description={{
-          id: "Peluang tiap pelanggan untuk booking layanan dan membeli produk dalam 30 hari ke depan, dari dua model Logistic Regression yang terdaftar di AI Governance.",
-          en: "Each customer's chance to book a service and to buy a product in the next 30 days, from the two Logistic Regression models registered in AI Governance.",
+          id: "Peluang tiap pelanggan untuk belanja lagi dan untuk belanja lebih banyak (upsell), dari dua model yang terdaftar di AI Governance.",
+          en: "Each customer's chance to buy again and to spend more (upsell), from the two models registered in AI Governance.",
         }}
       />
       {role === "Marketing" && <FlowSteps isID={isID} onNavigate={onNavigate} current="Propensity Scoring" role={role} />}

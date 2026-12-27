@@ -1,0 +1,27 @@
+{
+  "schema_version": "model_artifact_v1",
+  "artifact": "clv_rules",
+  "created_at": "2026-12-15T12:28:50",
+  "method_version": "clv_formula_v1",
+  "computed_at": "2026-06-29",
+  "formula": "clv_total = historical_value + purchase_rate × 12 × avg_net_value × (1 − churn_score)^4",
+  "horizon_months": 12,
+  "days_per_month": 30.44,
+  "min_active_months": 3,
+  "min_transactions": 3,
+  "churn_periods_per_year": 4,
+  "forward_value_cap": 6346658.05740118,
+  "cap_percentile": 99,
+  "tier_cutoffs": {
+    "SILVER_below": 1486139.0,
+    "GOLD_below": 2699150.9999999995
+  },
+  "tier_rule": "BRONZE jika forward_value < avg_net_value (diperkirakan < 1 transaksi lagi); sisanya dibagi tersil: SILVER / GOLD / PLATINUM",
+  "revenue_rule": "pendapatan bersih setelah refund; transaksi refund penuh tidak dihitung sebagai transaksi",
+  "lapsed_rule": "tanpa skor churn (LAPSED) → retensi 0",
+  "requires": "churn_model (skor churn pelanggan yang sama)",
+  "verification": {
+    "rows_checked": 49997,
+    "mismatch": 0
+  }
+}

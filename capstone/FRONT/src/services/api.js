@@ -167,3 +167,32 @@ export function requestRoleSwitch(role) {
 export function postApi(path, body = {}, params = {}) {
   return request(path, { method: "POST", body, params });
 }
+
+// Upload file (multipart) untuk Platform Data & Model.
+export async function uploadFiles(path, formData) {
+  if (!API_IS_CONFIGURED) {
+    throw apiUnavailableError("VITE_API_BASE_URL is not configured for this deployment.");
+  }
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: formData,
+      credentials: "include",
+    });
+  } catch {
+    throw apiUnavailableError("Cannot reach the V-TEKI API. Check that FastAPI is running.");
+  }
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(`API returned a non-JSON response (HTTP ${response.status}).`);
+  }
+  if (!response.ok || payload?.success !== true) {
+    if (response.status === 401) expireAuthSession();
+    throw new Error(payload?.message || `Upload failed (HTTP ${response.status}).`);
+  }
+  return payload;
+}

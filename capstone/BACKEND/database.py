@@ -11,9 +11,30 @@ from config import DATABASE_PATH, validate_database_path
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 
+def current_database_path() -> Path:
+    """Database yang dibaca dashboard: database perusahaan aktif (dipilih Admin) bila ada, kalau tidak hasil.duckdb."""
+    import json
+    import os
+
+    admin_root = Path(os.environ.get("VTEKI_ADMIN_DATA", Path(__file__).resolve().parent / "admin_data"))
+    active = admin_root / "active.json"
+    try:
+        if active.exists():
+            path = Path(json.loads(active.read_text(encoding="utf-8")).get("db_path", ""))
+            if not path.is_absolute():          # paket deploy (Vercel) menyimpan path relatif
+                path = admin_root / path
+            if path.is_file():
+                return path
+    except Exception:
+        pass
+    return DATABASE_PATH
+
+
 def connect_database(*, read_only: bool = True) -> duckdb.DuckDBPyConnection:
     """Open the configured database without creating it implicitly."""
-    database_path = validate_database_path(DATABASE_PATH)
+    database_path = current_database_path()
+    if database_path == DATABASE_PATH:
+        database_path = validate_database_path(DATABASE_PATH)
     return duckdb.connect(str(database_path), read_only=read_only)
 
 

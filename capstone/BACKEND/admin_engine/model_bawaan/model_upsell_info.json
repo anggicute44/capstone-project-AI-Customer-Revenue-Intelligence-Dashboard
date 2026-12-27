@@ -1,0 +1,38 @@
+{
+  "dilatih_sampai": "2026-06-30",
+  "fitur": [
+    "recency_days",
+    "frequency_365",
+    "monetary_365",
+    "monetary_90",
+    "spend_trend",
+    "avg_order_value",
+    "avg_days_between",
+    "recency_to_avg_gap",
+    "tenure_days",
+    "unique_products",
+    "complaints_90d",
+    "open_complaints"
+  ],
+  "label": "upsell = belanja bersih 90 hari setelah tanggal potong >= 1,2x belanja bersih 90 hari sebelumnya",
+  "model": [
+    {
+      "algoritma": "Logistic Regression",
+      "file": "model_upsell_logistic_regression.joblib",
+      "auc_validasi": 0.7024,
+      "status": "CANDIDATE"
+    },
+    {
+      "algoritma": "LightGBM",
+      "file": "model_upsell_lightgbm.joblib",
+      "auc_validasi": 0.7335,
+      "status": "ACTIVE"
+    },
+    {
+      "algoritma": "XGBoost",
+      "file": "model_upsell_xgboost.joblib",
+      "auc_validasi": 0.7319,
+      "status": "CANDIDATE"
+    }
+  ]
+}

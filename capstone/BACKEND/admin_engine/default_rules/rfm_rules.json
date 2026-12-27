@@ -1,0 +1,198 @@
+{
+  "schema_version": "model_artifact_v1",
+  "artifact": "rfm_rules",
+  "created_at": "2026-12-15T12:29:32",
+  "method_version": "rfm_quintile_v1",
+  "computed_at": "2026-06-29",
+  "window_days": 365,
+  "new_days": 60,
+  "status_rules": [
+    "belum pernah belanja → NOT_SCORED_NO_TRANSACTION",
+    "transaksi pertama < 60 hari → NOT_SCORED_NEW",
+    "tidak ada transaksi 12 bulan → NOT_SCORED_NO_TRX_12M"
+  ],
+  "revenue_rule": "transaksi refund penuh tidak dihitung; refund sebagian mengurangi nilai",
+  "score_bounds": {
+    "R": {
+      "1": {
+        "min": 176.0,
+        "max": 364.0
+      },
+      "2": {
+        "min": 99.0,
+        "max": 175.0
+      },
+      "3": {
+        "min": 67.0,
+        "max": 98.0
+      },
+      "4": {
+        "min": 35.0,
+        "max": 66.0
+      },
+      "5": {
+        "min": 0.0,
+        "max": 34.0
+      }
+    },
+    "F": {
+      "1": {
+        "min": 1.0,
+        "max": 7.0
+      },
+      "2": {
+        "min": 8.0,
+        "max": 9.0
+      },
+      "3": {
+        "min": 10.0,
+        "max": 11.0
+      },
+      "4": {
+        "min": 12.0,
+        "max": 13.0
+      },
+      "5": {
+        "min": 14.0,
+        "max": 28.0
+      }
+    },
+    "M": {
+      "1": {
+        "min": 36910.0,
+        "max": 3191228.0
+      },
+      "2": {
+        "min": 3191239.0,
+        "max": 4312446.0
+      },
+      "3": {
+        "min": 4312505.0,
+        "max": 5342757.0
+      },
+      "4": {
+        "min": 5343006.0,
+        "max": 6636856.0
+      },
+      "5": {
+        "min": 6637041.0,
+        "max": 15536113.0
+      }
+    }
+  },
+  "score_direction": {
+    "R": "recency kecil = skor tinggi",
+    "F": "makin besar makin tinggi",
+    "M": "makin besar makin tinggi"
+  },
+  "segments": [
+    {
+      "segment": "Champions",
+      "when": {
+        "all": [
+          {
+            "field": "R",
+            "op": ">=",
+            "value": 4
+          },
+          {
+            "field": "F",
+            "op": ">=",
+            "value": 4
+          },
+          {
+            "field": "M",
+            "op": ">=",
+            "value": 4
+          }
+        ]
+      }
+    },
+    {
+      "segment": "Loyal",
+      "when": {
+        "all": [
+          {
+            "field": "F",
+            "op": ">=",
+            "value": 4
+          },
+          {
+            "field": "R",
+            "op": ">=",
+            "value": 3
+          }
+        ]
+      }
+    },
+    {
+      "segment": "Potential",
+      "when": {
+        "all": [
+          {
+            "field": "R",
+            "op": ">=",
+            "value": 4
+          },
+          {
+            "field": "F",
+            "op": "<=",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "segment": "At Risk",
+      "when": {
+        "all": [
+          {
+            "field": "R",
+            "op": "<=",
+            "value": 2
+          },
+          {
+            "any": [
+              {
+                "field": "F",
+                "op": ">=",
+                "value": 3
+              },
+              {
+                "field": "M",
+                "op": ">=",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "segment": "Hibernating",
+      "when": {
+        "field": "R",
+        "op": "<=",
+        "value": 2
+      }
+    },
+    {
+      "segment": "Need Attention",
+      "when": {
+        "always": true
+      }
+    }
+  ],
+  "segment_meaning": {
+    "Champions": "Pelanggan terbaik: baru, sering, besar",
+    "Loyal": "Rutin belanja dan masih aktif",
+    "Potential": "Baru aktif, frekuensi masih rendah",
+    "At Risk": "Dulu bagus, sekarang jarang datang",
+    "Hibernating": "Jarang, kecil, dan lama tidak datang",
+    "Need Attention": "Di tengah-tengah, perlu dipantau"
+  },
+  "verification": {
+    "rows_checked": 49998,
+    "mismatch": 0
+  }
+}

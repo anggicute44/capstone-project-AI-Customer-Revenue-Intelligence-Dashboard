@@ -378,11 +378,19 @@ def get_churn() -> dict[str, Any]:
     return _ok({"available": True, "observation_cutoff": _cutoff(),
                 "classification": _churn_classification(),
                 "band_rule": f"{rule_text()} · band dari churn_model.json (sama dengan NBA, Customer 360 dan AI Governance) · "
-                             "skor model Logistic Regression dengan fitur per tanggal cutoff 29 Jun 2026",
+                             f"skor model {_active_churn_model()} dengan fitur per tanggal cutoff {_cutoff()}",
                 "not_scored": not_scored,
                 "bands": bands, "by_lifecycle": by_lifecycle, "by_tier": by_tier,
                 "high_risk_actions": actions},
                "Churn risk from stored churn predictions and team CLV.")
+
+
+def _active_churn_model() -> str:
+    try:
+        from services.governance_service import current_churn_model_id
+        return current_churn_model_id()
+    except Exception:
+        return "churn"
 
 
 CHURN_THRESHOLD = 0.5  # same cut as load_to_duckdb CHURN_PRED_CUTOFF and churn.py THRESHOLD (= band HIGH)

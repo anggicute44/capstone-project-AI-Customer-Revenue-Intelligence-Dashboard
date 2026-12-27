@@ -1,5 +1,6 @@
 """Read-only customer directory and Customer 360 queries."""
 
+import json
 import re
 from typing import Any
 
@@ -26,6 +27,8 @@ _DIRECTORY_FILTERS = {
     "churn_risk_band": "churn_risk_band",
     "lifecycle_stage": "lifecycle_stage",
     "rfm_segment": "rfm_segment",
+    "nba_action": "nba_action",
+    "reco_type": "reco_type",
 }
 _DIRECTORY_SORTS = {
     "customer_name": "customer_name",
@@ -143,20 +146,34 @@ def get_directory(
     churn_risk_band: str | None = None,
     lifecycle_stage: str | None = None,
     rfm_segment: str | None = None,
+    nba_action: str | None = None,
+    reco_type: str | None = None,
 ) -> dict[str, Any]:
     from services.model_bands import band_of, band_sql, order_high_to_low
+    from services.recommendation_sql import reco_source
 
     # Same labels as every CRM page: churn band from churn_model.json, lifecycle and RFM
     # segment from the pipeline tables (lifecycle_rules.json, rfm_rules.json).
     base_query = f"""
         SELECT d.*, coalesce(cpb.band, {band_sql('d.churn_prob')}) AS churn_risk_band,
                coalesce(l.lifecycle_status, 'Belum diklasifikasi') AS lifecycle_stage,
-               coalesce(r.rfm_segment, 'Not Scored') AS rfm_segment
+               coalesce(r.rfm_segment, CASE rs.rfm_status
+                   WHEN 'NOT_SCORED_NEW' THEN 'Belum dinilai: pelanggan baru'
+                   WHEN 'NOT_SCORED_NO_TRX_12M' THEN 'Belum dinilai: tidak belanja 12 bulan'
+                   ELSE 'Belum dinilai: belum bertransaksi' END) AS rfm_segment,
+               concat_ws('-', r.r_score, r.f_score, r.m_score) AS rfm_code,
+               nb.nba_action, rc.reco_type, rc.recommended_product, rc.recommended_category,
+               rc.reco_basis_product, rc.favorite_product
         FROM ({_section("Customer directory").rstrip().rstrip(";")}) d
         LEFT JOIN churn_predictions cpb ON cpb.customer_id = d.customer_id
         LEFT JOIN golden_customer_map gm ON gm.crm_customer_id = d.customer_id
         LEFT JOIN lifecycle_segments l ON l.golden_customer_id = gm.golden_customer_id
-        LEFT JOIN rfm_scores r ON r.golden_customer_id = gm.golden_customer_id"""
+        LEFT JOIN rfm_scores r ON r.golden_customer_id = gm.golden_customer_id
+        LEFT JOIN (SELECT golden_customer_id, min(rfm_status) AS rfm_status FROM rfm_results
+                   GROUP BY golden_customer_id) rs ON rs.golden_customer_id = gm.golden_customer_id
+        LEFT JOIN (SELECT customer_id, any_value(selected_action_id) AS nba_action FROM nba_decisions
+                   GROUP BY customer_id) nb ON nb.customer_id = d.customer_id
+        LEFT JOIN {reco_source()} rc ON rc.customer_id = d.customer_id"""
     filters: list[str] = []
     parameters: list[Any] = []
     if identity_status:
@@ -182,6 +199,8 @@ def get_directory(
             "churn_risk_band": churn_risk_band,
             "lifecycle_stage": lifecycle_stage,
             "rfm_segment": rfm_segment,
+            "nba_action": nba_action,
+            "reco_type": reco_type,
         }[key]
         if value is not None:
             filters.append(f"{column} = ?")
@@ -248,7 +267,11 @@ def get_directory(
         "lifecycle_stages": [r["s"] for r in query_rows(
             "SELECT DISTINCT lifecycle_status AS s FROM lifecycle_segments WHERE lifecycle_status IS NOT NULL ORDER BY 1")],
         "rfm_segments": [r["s"] for r in query_rows(
-            "SELECT DISTINCT rfm_segment AS s FROM rfm_scores WHERE rfm_segment IS NOT NULL ORDER BY 1")] + ["Not Scored"],
+            "SELECT DISTINCT rfm_segment AS s FROM rfm_scores WHERE rfm_segment IS NOT NULL ORDER BY 1")]
+        + ["Belum dinilai: pelanggan baru", "Belum dinilai: tidak belanja 12 bulan", "Belum dinilai: belum bertransaksi"],
+        "nba_actions": [r["s"] for r in query_rows(
+            "SELECT DISTINCT selected_action_id AS s FROM nba_decisions WHERE selected_action_id IS NOT NULL ORDER BY 1")],
+        "reco_types": ["CROSS_SELL", "UPSELL", "BELI_ULANG"],
     }
     return response(
         {
@@ -384,10 +407,7 @@ def get_customer_detail(customer_id: str) -> dict[str, Any]:
                         "rfm_rules.json"),
                     "customer_lifecycle": _available_metric(
                         "Customer Lifecycle", snapshot["lifecycle_status"], "lifecycle_segments.csv"),
-                    "renewal_eligibility": _available_metric(
-                        "Renewal Eligibility",
-                        f"Membership {snapshot['membership_validity']} s.d. {snapshot['membership_valid_until']}",
-                        "rolling 60 hari, rule.docx"),
+                    "product_recommendation": _product_recommendation(customer_id),
                     "product_eligibility": _product_eligibility(customer_id),
                     "recommended_action": _available_metric(
                         "Recommended Action",
@@ -1074,8 +1094,9 @@ def get_customer_intelligence(
         ),
     }
     propensity = {
-        "status": "MISSING",
-        "reason": "propensity_scores has not been imported.",
+        "status": "NOT SCORED",
+        "reason": "Pelanggan ini tidak diskor propensity: di luar populasi aktif model (belum pernah bertransaksi "
+                  "atau terlalu lama tidak belanja).",
     }
     team = _team_scores(golden_customer_id)
     if team is not None:
@@ -1125,6 +1146,7 @@ def get_customer_intelligence(
                 "source": "retail_purchase_predictions + svc_booking_predictions (hasil.duckdb)",
                 "reason": "Peluang beli produk dan booking layanan dalam 30 hari (0..1), dari model yang terdaftar di AI Governance.",
             }
+            propensity.update(_propensity_labels())
 
         if team.get("r_score") is not None:
             rfm["segment"] = team.get("rfm_segment") or rfm_segment_name(team["r_score"], team["f_score"])
@@ -1279,6 +1301,42 @@ def _consent_opt_out_wins(ids: list[str]) -> dict[str, Any]:
     by_id = {r["customer_id"]: r for r in found}
     return {key: all(bool(by_id.get(c, {}).get(key)) for c in ids) for key in CONSENT_KEYS} | {
         "linked_records": len(ids), "rule": "OPT_OUT_WINS"}
+
+
+RECO_TYPE_TEXT = {"CROSS_SELL": "Cross-sell", "UPSELL": "Upsell", "BELI_ULANG": "Beli ulang"}
+
+
+def _propensity_labels() -> dict[str, str]:
+    """Judul skor dari artefak model perusahaan aktif (purchase / upsell); kosong untuk data contoh."""
+    try:
+        rows = query_rows("SELECT artifact, content_json FROM model_artifacts "
+                          "WHERE artifact IN ('retail_purchase_model', 'svc_booking_model')")
+    except Exception:
+        return {}
+    titles = {r["artifact"]: json.loads(r["content_json"]).get("title") for r in rows}
+    out = {}
+    if titles.get("retail_purchase_model"):
+        out["repeat_label"] = titles["retail_purchase_model"]
+    if titles.get("svc_booking_model"):
+        out["service_label"] = titles["svc_booking_model"]
+    if out:
+        out["reason"] = "Skor 0..1 dari model purchase dan upsell yang terdaftar di AI Governance."
+    return out
+
+
+def _product_recommendation(customer_id: str) -> dict[str, Any]:
+    """Satu produk per pelanggan, selaras dengan aksi NBA (lihat services/recommendation_sql.py)."""
+    from services.recommendation_sql import reco_source
+
+    rows = query_rows(f"SELECT * FROM {reco_source()} WHERE customer_id = ?", [customer_id])
+    if not rows:
+        return unavailable_metric("Product Recommendation", "Belum ada riwayat pembelian produk.")
+    r = rows[0]
+    basis = ("produk yang paling sering dibeli" if r["reco_type"] == "BELI_ULANG"
+             else f"dasar: {r['reco_basis_product']}")
+    return _available_metric("Product Recommendation",
+                             f"{RECO_TYPE_TEXT.get(r['reco_type'], r['reco_type'])}: {r['recommended_product']} ({basis})",
+                             "aturan cross-sell / upsell / beli ulang, selaras aksi NBA")
 
 
 def _product_eligibility(customer_id: str) -> dict[str, Any]:

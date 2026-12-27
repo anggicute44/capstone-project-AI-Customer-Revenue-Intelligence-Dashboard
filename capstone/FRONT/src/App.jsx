@@ -21,6 +21,9 @@ import Experiments from "./pages/Experiments";
 import AiGovernance from "./pages/AiGovernance";
 import ProductCatalog from "./pages/ProductCatalog";
 import PropensityScoring from "./pages/PropensityScoring";
+import UploadData from "./pages/UploadData";
+import AdminPlatform from "./pages/AdminPlatform";
+import { UserGuideButton } from "./components/UserGuide";
 import {
   ChurnPage,
   ClvPage,
@@ -128,6 +131,11 @@ import {
   Line,
 } from "recharts";
 
+// Role yang tidak lagi punya dashboard (mis. product) dilewati, bukan membuat login gagal.
+function knownRole(role) {
+  return typeof role === "string" && roles.some((item) => item.toLowerCase() === role.toLowerCase());
+}
+
 function roleLabelFromApi(role) {
   const label =
     typeof role === "string"
@@ -145,7 +153,7 @@ function dashboardRolesForUser(user) {
   const allowedRoles = Array.isArray(user.dashboard_roles)
     ? user.dashboard_roles
     : [user.role];
-  return [...new Set(allowedRoles.map(roleLabelFromApi))];
+  return [...new Set(allowedRoles.filter(knownRole).map(roleLabelFromApi))];
 }
 
 function readDashboardRoute() {
@@ -191,6 +199,7 @@ const dashboardRoleIcons = {
   CRM: Users,
   Sales: CircleDollarSign,
   Product: Package,
+  Admin: ShieldCheck,
 };
 
 const revenueData = [
@@ -464,6 +473,26 @@ const SEARCH_PAGE_META = {
     en: "Review available product intelligence and insights.",
     id: "Tinjau intelligence dan insight produk yang tersedia.",
     keywords: ["product", "produk", "insight", "intelligence", "analisis"],
+  },
+  "Data & Model (Admin)": {
+    en: "Admin: upload company data, run inference or retrain the models.",
+    id: "Admin: upload data perusahaan, jalankan inferensi atau latih ulang model.",
+    keywords: ["admin", "upload", "retrain", "latih", "inferensi", "model", "perusahaan"],
+  },
+  "Pengaturan Aturan": {
+    en: "Admin: per-company rules for churn, propensity, RFM, CLV, lifecycle and NBA.",
+    id: "Admin: aturan per perusahaan untuk churn, propensity, RFM, CLV, lifecycle, dan NBA.",
+    keywords: ["aturan", "rules", "pengaturan", "churn", "nba", "clv", "rfm", "segmen"],
+  },
+  "Hasil Pelanggan (Admin)": {
+    en: "Admin: per-customer scores from the latest inference.",
+    id: "Admin: skor per pelanggan dari inferensi terakhir.",
+    keywords: ["hasil", "skor", "pelanggan", "churn", "purchase", "upsell", "nba"],
+  },
+  "Upload Data": {
+    en: "Upload a company's raw data (CSV) and validate it.",
+    id: "Upload data mentah perusahaan (CSV) dan validasi.",
+    keywords: ["upload", "unggah", "data", "csv", "import", "perusahaan", "company"],
   },
   "Data Operations": {
     en: "Review data operations and pipeline status.",
@@ -1675,6 +1704,14 @@ function Dashboard({
         return activeRole === "Sales"
           ? <SalesRevenueSimulator language={language} />
           : <RevenueSimulator language={language} />;
+      case "Upload Data":
+        return <UploadData language={language} />;
+      case "Data & Model (Admin)":
+        return <AdminPlatform language={language} section="data" onNavigate={navigateToPage} />;
+      case "Pengaturan Aturan":
+        return <AdminPlatform language={language} section="rules" onNavigate={navigateToPage} />;
+      case "Hasil Pelanggan (Admin)":
+        return <AdminPlatform language={language} section="results" onNavigate={navigateToPage} />;
       case "Data & AI Operations":
       case "Data Operations":
         return <DataAIOperations language={language} />;
@@ -1875,7 +1912,11 @@ function Dashboard({
               ))}
             </div>
 
-            <div className="mt-4 border-t border-[#E6EAF0] px-1 pt-3">
+            <div className="mt-3 border-t border-[#E6EAF0] pt-2">
+              <UserGuideButton language={language} role={activeRole} />
+            </div>
+
+            <div className="mt-2 border-t border-[#E6EAF0] px-1 pt-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EAF2FF] font-bold text-[#1455A0]">
                   {displayName.slice(0, 1).toUpperCase()}

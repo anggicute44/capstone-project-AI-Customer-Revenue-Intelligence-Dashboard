@@ -1,5 +1,8 @@
 import {
   Activity,
+  Cpu,
+  SlidersHorizontal,
+  UserSearch,
   BrainCircuit,
   ClipboardCheck,
   FlaskConical,
@@ -23,7 +26,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-export const roles = ["Marketing", "CRM", "Sales", "Product"];
+export const roles = ["Marketing", "CRM", "Sales", "Admin"];
 
 const marketingSections = [
   {
@@ -76,12 +79,10 @@ const crmSections = [
       { name: "Customer Lifecycle", icon: Activity },
       { name: "Churn Intelligence", icon: BrainCircuit },
       { name: "CLV & Profitability", icon: Wallet },
-      { name: "Membership & Renewal", icon: Target },
       // "Decision Approval" (CRM approving and executing NBA contacts itself) is retired from the menu:
       // contacts run through Marketing's campaign flow, which has the control group.
       { name: "Propensity Scoring", icon: Gauge },
       { name: "Complaint Management", icon: ShieldCheck },
-      { name: "Identity Resolution", icon: ShieldCheck },
     ],
   },
   {
@@ -128,35 +129,15 @@ const salesSections = [
   },
 ];
 
-const productSections = [
+// Role Admin: upload data perusahaan, inferensi atau retrain, pengaturan aturan, hasil per pelanggan.
+// Data dan model per perusahaan; perusahaan aktif menentukan isi dashboard CRM, Marketing, dan Sales.
+const adminSections = [
   {
-    label: "Shared",
+    label: "Admin",
     items: [
-      { name: "Executive Overview", icon: LayoutDashboard },
-      { name: "Customers", icon: Users },
-      { name: "Ask the Data", icon: MessageSquare },
-      { name: "Branch & Regional Intelligence", icon: ChartNoAxesCombined },
-    ],
-  },
-  {
-    label: "Product",
-    items: [
-      { name: "Product Performance", icon: Activity },
-      { name: "Product Portfolio", icon: Package },
-      { name: "Product Catalog", icon: Package },
-      { name: "Product Analysis", icon: PieChart },
-      { name: "Product Affinity", icon: ShoppingCart },
-      { name: "Product Eligibility", icon: ShieldCheck },
-      { name: "Product Insights", icon: Lightbulb },
-    ],
-  },
-  {
-    label: "System",
-    items: [
-      { name: "Data Operations", icon: Database },
-      { name: "AI Governance", icon: BrainCircuit },
-      { name: "Audit & Logs", icon: ShieldCheck },
-      { name: "Settings", icon: Settings },
+      { name: "Data & Model (Admin)", icon: Cpu },
+      { name: "Pengaturan Aturan", icon: SlidersHorizontal },
+      { name: "Hasil Pelanggan (Admin)", icon: UserSearch },
     ],
   },
 ];
@@ -177,9 +158,9 @@ export const roleConfigurations = {
     defaultPage: "Sales Performance",
     implemented: true,
   },
-  Product: {
-    sections: productSections,
-    defaultPage: "Product Performance",
+  Admin: {
+    sections: adminSections,
+    defaultPage: "Data & Model (Admin)",
     implemented: true,
   },
 };

@@ -1,0 +1,355 @@
+{
+  "schema_version": "model_artifact_v1",
+  "artifact": "nba_rules",
+  "created_at": "2026-12-15T12:29:47",
+  "rule_version": "nba_rules_v1",
+  "parameter_version": "nba_params_v1",
+  "decision_date": "2026-06-29",
+  "check_order": [
+    "CONSENT",
+    "RESTRICTED_ATTR",
+    "SUITABILITY",
+    "ELIGIBILITY",
+    "EXCLUSION",
+    "FREQUENCY",
+    "CHANNEL",
+    "MIN_EV"
+  ],
+  "ev_formula": "propensity × expected_revenue_contribution × action_weight − incentive_cost_estimate",
+  "incentive_cost_rule": "insentif × propensity × action_weight (biaya hanya terjadi jika pelanggan merespons)",
+  "freq_window_days": 14,
+  "freq_cap_global": 2,
+  "respect_customer_cap": true,
+  "min_ev_threshold": 10000,
+  "epsilon": 1000,
+  "default_propensity": 0.02,
+  "high_value": {
+    "percentile": 75,
+    "monetary_12m_cut": 6238826.0
+  },
+  "incentive_bands": {
+    "TIDAK_ADA": 0,
+    "RENDAH": 25000,
+    "SEDANG": 75000
+  },
+  "global_max_incentive": 100000,
+  "contact_hours": [
+    9,
+    20
+  ],
+  "time_slots": {
+    "MORNING": [
+      9,
+      12
+    ],
+    "AFTERNOON": [
+      13,
+      16
+    ],
+    "EVENING": [
+      17,
+      20
+    ]
+  },
+  "default_slot": [
+    10,
+    12
+  ],
+  "channels": [
+    "EMAIL",
+    "SMS",
+    "WHATSAPP",
+    "PUSH"
+  ],
+  "revenue_90d_rule": "purchase_rate_per_month × 3 × avg_net_value (dari clv)",
+  "basket_value_rule": "rata-rata subtotal produk/layanan per transaksi, 365 hari terakhir; transaksi refund penuh tidak dihitung; tanpa riwayat → median semua pelanggan",
+  "basket_value_median": {
+    "product": 299880.7013888889,
+    "service": 336349.1666666667
+  },
+  "reactivation_base_rate": {
+    "buckets": [
+      [
+        181,
+        270,
+        "181-270 hari"
+      ],
+      [
+        271,
+        365,
+        "271-365 hari"
+      ],
+      [
+        366,
+        10000,
+        ">365 hari"
+      ]
+    ],
+    "rate": {
+      "181-270 hari": 0.018581523161476054,
+      "271-365 hari": 0.0029167945962542217,
+      ">365 hari": 0.0006729475100942127
+    },
+    "overall": 0.013056175914791274
+  },
+  "consent_rule": "event MARKETING terakhir per kanal s.d. tanggal keputusan; tidak ada event = tidak ada consent",
+  "complaint_rule": "prioritas High, belum selesai per tanggal keputusan",
+  "catalog": [
+    {
+      "action_id": "RETENTION_CALL_OFFER",
+      "category": "RETENTION",
+      "description": "Telepon/WA oleh RM + gestur loyalitas untuk pelanggan bernilai tinggi yang berisiko",
+      "allowed_channels": [
+        "WHATSAPP",
+        "SMS"
+      ],
+      "incentive_band": "RENDAH",
+      "incentive_pct": 0.05,
+      "action_weight": 0.25,
+      "propensity_source": "churn_score",
+      "revenue_source": "pendapatan 90 hari yang berisiko hilang",
+      "status": "ACTIVE"
+    },
+    {
+      "action_id": "RETENTION_DISCOUNT_OFFER",
+      "category": "RETENTION",
+      "description": "Diskon berbatas waktu untuk pelanggan yang mulai berisiko",
+      "allowed_channels": [
+        "EMAIL",
+        "PUSH",
+        "WHATSAPP"
+      ],
+      "incentive_band": "SEDANG",
+      "incentive_pct": 0.15,
+      "action_weight": 0.15,
+      "propensity_source": "churn_score",
+      "revenue_source": "pendapatan 90 hari yang berisiko hilang",
+      "status": "ACTIVE"
+    },
+    {
+      "action_id": "REPLENISH_REMINDER",
+      "category": "GROWTH",
+      "description": "Pengingat bahwa produk habis pakai sudah waktunya dibeli lagi",
+      "allowed_channels": [
+        "PUSH",
+        "EMAIL",
+        "WHATSAPP"
+      ],
+      "incentive_band": "TIDAK_ADA",
+      "incentive_pct": 0.0,
+      "action_weight": 1.0,
+      "propensity_source": "retail_purchase_score",
+      "revenue_source": "rata-rata nilai belanja produk per transaksi",
+      "status": "ACTIVE"
+    },
+    {
+      "action_id": "BRANCH_APPOINTMENT_SUGGESTION",
+      "category": "GROWTH",
+      "description": "Menyarankan jadwal booking layanan di cabang langganan",
+      "allowed_channels": [
+        "PUSH",
+        "WHATSAPP",
+        "SMS"
+      ],
+      "incentive_band": "TIDAK_ADA",
+      "incentive_pct": 0.0,
+      "action_weight": 1.0,
+      "propensity_source": "service_booking_score",
+      "revenue_source": "rata-rata nilai layanan per transaksi",
+      "status": "ACTIVE"
+    },
+    {
+      "action_id": "REACTIVATION_OFFER",
+      "category": "REACTIVATION",
+      "description": "Penawaran untuk menarik kembali pelanggan yang sudah LAPSED",
+      "allowed_channels": [
+        "EMAIL",
+        "WHATSAPP",
+        "SMS"
+      ],
+      "incentive_band": "SEDANG",
+      "incentive_pct": 0.15,
+      "action_weight": 1.0,
+      "propensity_source": "reactivation_base_rate",
+      "revenue_source": "rata-rata nilai transaksi pelanggan",
+      "status": "ACTIVE"
+    },
+    {
+      "action_id": "CROSS_CATEGORY_INTRO",
+      "category": "GROWTH",
+      "description": "Memperkenalkan kategori lain",
+      "allowed_channels": [
+        "EMAIL"
+      ],
+      "incentive_band": "RENDAH",
+      "incentive_pct": 0.0,
+      "action_weight": 0.0,
+      "propensity_source": "-",
+      "revenue_source": "-",
+      "status": "INACTIVE: tidak dipilih untuk MVP"
+    },
+    {
+      "action_id": "MEMBERSHIP_RENEWAL_NUDGE",
+      "category": "RETENTION",
+      "description": "Pengingat perpanjangan",
+      "allowed_channels": [
+        "EMAIL",
+        "PUSH"
+      ],
+      "incentive_band": "RENDAH",
+      "incentive_pct": 0.0,
+      "action_weight": 0.0,
+      "propensity_source": "-",
+      "revenue_source": "-",
+      "status": "INACTIVE: model renewal propensity dikeluarkan dari MVP"
+    },
+    {
+      "action_id": "MEMBERSHIP_UPGRADE_OFFER",
+      "category": "GROWTH",
+      "description": "Usulan naik tier",
+      "allowed_channels": [
+        "EMAIL"
+      ],
+      "incentive_band": "SEDANG",
+      "incentive_pct": 0.0,
+      "action_weight": 0.0,
+      "propensity_source": "-",
+      "revenue_source": "-",
+      "status": "INACTIVE: tidak dipilih untuk MVP"
+    },
+    {
+      "action_id": "SERVICE_FOLLOWUP",
+      "category": "SERVICE",
+      "description": "Cek kepuasan pascakunjungan",
+      "allowed_channels": [
+        "PUSH"
+      ],
+      "incentive_band": "TIDAK_ADA",
+      "incentive_pct": 0.0,
+      "action_weight": 0.0,
+      "propensity_source": "-",
+      "revenue_source": "-",
+      "status": "INACTIVE: komunikasi layanan di luar aktivasi MVP (FR-ELG-002)"
+    }
+  ],
+  "action_rules": {
+    "RETENTION_CALL_OFFER": {
+      "suitability": {
+        "field": "churn_score",
+        "op": "not_null"
+      },
+      "eligibility": {
+        "all": [
+          {
+            "field": "lifecycle_stage",
+            "op": "in",
+            "value": [
+              "ACTIVE",
+              "AT_RISK"
+            ]
+          },
+          {
+            "field": "churn_band",
+            "op": "in",
+            "value": [
+              "HIGH",
+              "VERY_HIGH"
+            ]
+          },
+          {
+            "field": "high_value",
+            "op": "==",
+            "value": true
+          }
+        ]
+      }
+    },
+    "RETENTION_DISCOUNT_OFFER": {
+      "suitability": {
+        "field": "churn_score",
+        "op": "not_null"
+      },
+      "eligibility": {
+        "all": [
+          {
+            "field": "lifecycle_stage",
+            "op": "in",
+            "value": [
+              "NEW",
+              "ACTIVE",
+              "AT_RISK"
+            ]
+          },
+          {
+            "field": "churn_band",
+            "op": "in",
+            "value": [
+              "MEDIUM",
+              "HIGH",
+              "VERY_HIGH"
+            ]
+          }
+        ]
+      }
+    },
+    "REPLENISH_REMINDER": {
+      "suitability": {
+        "field": "product_trx_12m",
+        "op": ">",
+        "value": 0
+      },
+      "eligibility": {
+        "field": "retail_band",
+        "op": "in",
+        "value": [
+          "MEDIUM",
+          "HIGH",
+          "VERY_HIGH"
+        ]
+      }
+    },
+    "BRANCH_APPOINTMENT_SUGGESTION": {
+      "suitability": {
+        "field": "service_trx_12m",
+        "op": ">",
+        "value": 0
+      },
+      "eligibility": {
+        "field": "svc_band",
+        "op": "in",
+        "value": [
+          "MEDIUM",
+          "HIGH",
+          "VERY_HIGH"
+        ]
+      }
+    },
+    "REACTIVATION_OFFER": {
+      "suitability": {
+        "field": "lifecycle_stage",
+        "op": "==",
+        "value": "LAPSED"
+      },
+      "eligibility": {
+        "field": "avg_net_value",
+        "op": ">",
+        "value": 0
+      }
+    }
+  },
+  "reason_text": {
+    "CUSTOMER_REQUESTED_NO_CONTACT": "pelanggan meminta tidak dihubungi (preferensi kanal NONE)",
+    "CONSENT_BLOCKED": "tidak ada consent marketing yang aktif di kanal mana pun",
+    "IDENTITY_UNDER_REVIEW": "identitas pelanggan masih dalam antrean review",
+    "OPEN_SEVERE_COMPLAINT": "ada keluhan prioritas tinggi yang belum selesai",
+    "FREQ_CAP_SUPPRESSED": "batas frekuensi kontak dalam 14 hari sudah tercapai",
+    "NO_ELIGIBLE_CHANNEL": "kanal yang di-consent tidak cocok dengan kanal aksi",
+    "BELOW_MIN_EV": "nilai harapan semua kandidat di bawah ambang minimum",
+    "ALL_CANDIDATES_BLOCKED": "tidak ada aksi yang sesuai/layak untuk pelanggan ini"
+  },
+  "verification": {
+    "rows_checked": 50000,
+    "actions": 5,
+    "mismatch": 0
+  }
+}

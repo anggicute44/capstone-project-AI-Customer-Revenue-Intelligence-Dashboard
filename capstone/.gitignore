@@ -66,3 +66,14 @@ lerna-debug.log*
 .coverage.*
 htmlcov/
 BACKEND/reports/
+
+# Data hasil upload per perusahaan (lokal)
+BACKEND/platform_data/
+
+# Data upload, model, dan hasil menu Admin (per perusahaan, lokal)
+BACKEND/admin_data/
+_backup_sebelum_admin_2026-12-26/
+_backup_sebelum_dinamis_2026-12-26/
+
+# Paket deploy Vercel (dibuat ulang oleh DEPLOY_VERCEL.bat)
+_vercel_deploy/

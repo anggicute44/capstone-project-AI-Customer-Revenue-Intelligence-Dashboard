@@ -103,49 +103,6 @@ export default function CustomerIntelligence({ goldenCustomerId, language = "Eng
           </div>
 
           <Section
-            title="RFM Analysis"
-            status="VERIFIED / DESCRIPTIVE"
-          >
-            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <ValueCard
-                  label="Recency Quintile"
-                  value={rfm.recency_quintile == null ? unavailable(language) : `Q${rfm.recency_quintile}`}
-                  note="NTILE 5; recency ranked descending."
-                  language={language}
-                />
-                <ValueCard
-                  label="Frequency Quintile"
-                  value={rfm.frequency_quintile == null ? unavailable(language) : `Q${rfm.frequency_quintile}`}
-                  note="NTILE 5; frequency ranked ascending."
-                  language={language}
-                />
-                <ValueCard
-                  label="Monetary Quintile"
-                  value={rfm.monetary_quintile == null ? unavailable(language) : `Q${rfm.monetary_quintile}`}
-                  note="NTILE 5; monetary ranked ascending."
-                  language={language}
-                />
-              </div>
-              <div>
-                <ApiChart
-                  data={rfmChartData}
-                  categoryKey="dimension"
-                  series={[{ key: "quintile", name: "Quintile", color: "#1455A0" }]}
-                  language={language}
-                  valueFormatter={(value) => `Q${value}`}
-                  emptyMessage={unavailable(language)}
-                />
-              </div>
-            </div>
-            <p className="mt-4 text-sm leading-6 text-[#52677F]">
-              {isID
-                ? `Skor deskriptif RFM: ${rfm.descriptive_rfm_score ?? unavailable(language)}. Skor ini berasal dari penjumlahan tiga NTILE 5 dan bukan segmen bisnis tervalidasi.`
-                : `Descriptive RFM score: ${rfm.descriptive_rfm_score ?? unavailable(language)}. This is the sum of three NTILE 5 ranks, not a validated business segment.`}
-            </p>
-          </Section>
-
-          <Section
             title={isID ? "Segmen & Siklus Hidup" : "Segment & Lifecycle"}
             status={lifecycle.status === "AVAILABLE" ? "AVAILABLE" : isID ? "Keputusan Bisnis Diperlukan" : "Needs Business Decision"}
           >
@@ -164,10 +121,10 @@ export default function CustomerIntelligence({ goldenCustomerId, language = "Eng
           <Section title="Propensity Scores" status={propensity.status || "MISSING"}>
             {propensity.status === "AVAILABLE" ? (
               <>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <ValueCard label={isID ? "Pembelian ulang" : "Repeat buy"} value={propensity.repeat_buy == null ? unavailable(language) : `${(propensity.repeat_buy * 100).toFixed(1)}%${propensity.retail_band ? ` · ${propensity.retail_band}` : ""}`} language={language} />
-                  {propensity.service_booking != null ? (
-                    <ValueCard label={isID ? "Booking layanan 30 hari" : "Service booking 30d"} value={`${(propensity.service_booking * 100).toFixed(1)}% · ${propensity.service_band}`} language={language} />
+                <div className={`grid grid-cols-1 gap-3 ${propensity.service_label ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+                  <ValueCard label={propensity.repeat_label || (isID ? "Pembelian ulang" : "Repeat buy")} value={propensity.repeat_buy == null ? unavailable(language) : `${(propensity.repeat_buy * 100).toFixed(1)}%${propensity.retail_band ? ` · ${propensity.retail_band}` : ""}`} language={language} />
+                  {propensity.service_booking != null || propensity.service_label ? (
+                    <ValueCard label={propensity.service_label || (isID ? "Booking layanan 30 hari" : "Service booking 30d")} value={propensity.service_booking == null ? (isID ? "Tidak diskor (di luar populasi upsell)" : "Not scored (outside upsell population)") : `${(propensity.service_booking * 100).toFixed(1)}% · ${propensity.service_band}`} language={language} />
                   ) : (
                     <>
                       <ValueCard label="Winback" value={propensity.winback == null ? unavailable(language) : `${(propensity.winback * 100).toFixed(0)}%`} language={language} />
@@ -239,22 +196,24 @@ export default function CustomerIntelligence({ goldenCustomerId, language = "Eng
               <ValueCard
                 label={isID ? "Versi / Status Model" : "Model Version / Status"}
                 value={churn.model_status}
-                note={isID ? "Tanggal prediksi dan versi model tidak ada di sumber." : "Prediction date and model version are absent from the source."}
+                note={churn.model_version ? `${churn.model_version}${churn.prediction_date ? ` · ${isID ? "tanggal prediksi" : "prediction date"} ${churn.prediction_date}` : ""}` : (isID ? "Tanggal prediksi dan versi model tidak ada di sumber." : "Prediction date and model version are absent from the source.")}
                 language={language}
               />
             </div>
-            <p className="mt-4 text-sm leading-6 text-[#87521A]">
-              {isID
-                ? "Explainability dan faktor penyebab churn tidak tersedia. Kelas dan probabilitas ditampilkan sebagai output model tersimpan."
-                : "Churn explainability and contributing factors are unavailable. The class and probability are shown only as stored model outputs."}
-            </p>
+            {churn.probability == null && (
+              <p className="mt-4 text-sm leading-6 text-[#52677F]">
+                {isID
+                  ? "Pelanggan ini tidak diskor churn: di luar populasi aktif model (belum pernah bertransaksi atau lebih dari 180 hari tidak belanja)."
+                  : "This customer is not scored for churn: outside the model's active population."}
+              </p>
+            )}
           </Section>
 
           <Section
             title={isID ? "Nilai Seumur Hidup Pelanggan" : "Customer Lifetime Value"}
             status="VERIFIED COMPLETE"
           >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <ValueCard
                 label={isID ? "Historical Spending" : "Historical Customer Value"}
                 value={clv.historical_spending == null ? unavailable(language) : formatCurrency(clv.historical_spending)}
@@ -267,45 +226,9 @@ export default function CustomerIntelligence({ goldenCustomerId, language = "Eng
                 note={isID ? "Tidak dihitung ulang dan tidak disamakan dengan historical spending." : "Not recalculated and distinct from historical spending."}
                 language={language}
               />
-              <ValueCard
-                label={isID ? "Tanggal Perhitungan" : "Calculation Date"}
-                value={unavailable(language)}
-                note={isID ? "Tidak ada kolom tanggal perhitungan." : "No calculation-date field exists."}
-                language={language}
-              />
-              <ValueCard
-                label={isID ? "Versi Model / Nilai Tier" : "Model Version / Value Tier"}
-                value={unavailable(language)}
-                note={isID ? "Metadata model dan tier pelanggan tidak tersedia." : "Model metadata and customer value tier are unavailable."}
-                language={language}
-              />
             </div>
           </Section>
 
-          <Section
-            title={isID ? "Riwayat Customer Intelligence" : "Customer Intelligence History"}
-            status="MISSING"
-          >
-            <p className="text-sm leading-6 text-[#52677F]">
-              {isID
-                ? "Tidak ada tabel histori dengan tanggal untuk RFM, segmen, lifecycle, churn, atau CLV."
-                : "No dated history table is available for RFM, segment, lifecycle, churn or CLV."}
-            </p>
-          </Section>
-
-          <Section
-            title={isID ? "Validasi Konsistensi Sumber" : "Source Consistency Validation"}
-            status="VERIFIED"
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <ValueCard label={isID ? "Pelanggan RFM aktual" : "Customers with actual RFM"} value={formatCount(consistency.customers_with_actual_rfm)} language={language} />
-              <ValueCard label={isID ? "Pelanggan feature tersimpan" : "Customers with stored features"} value={formatCount(consistency.customers_with_stored_features)} language={language} />
-              <ValueCard label={isID ? "Prediksi churn tersimpan" : "Stored churn predictions"} value={formatCount(consistency.customers_with_churn_predictions)} language={language} />
-              <ValueCard label={isID ? "CLV tersimpan" : "Stored CLV rows"} value={formatCount(consistency.customers_with_stored_clv)} language={language} />
-              <ValueCard label={isID ? "Mismatch RFM" : "RFM mismatches"} value={formatCount(consistency.rfm_mismatches)} language={language} />
-              <ValueCard label={isID ? "Mismatch kelas churn" : "Churn class mismatches"} value={formatCount(consistency.churn_class_mismatches)} language={language} />
-            </div>
-          </Section>
         </>
       )}
     </div>

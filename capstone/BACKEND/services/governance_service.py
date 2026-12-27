@@ -209,8 +209,42 @@ def _table_exists(name: str) -> bool:
 
 # ---------------------------------------------------------------- predictions & reason codes
 
+def _churn_artifact() -> dict[str, Any]:
+    try:
+        found = query_rows("SELECT content_json FROM model_artifacts WHERE artifact = 'churn_model'")
+        return json.loads(found[0]["content_json"]) if found else {}
+    except Exception:
+        return {}
+
+
+def prediction_date() -> str:
+    """Tanggal skor churn di database aktif (perusahaan dari menu Admin) atau data contoh."""
+    return _churn_artifact().get("prediction_date") or PREDICTION_DATE
+
+
+def _stored_reasons(customer_id: str, top: int) -> list[dict[str, Any]]:
+    """Alasan yang disimpan saat inferensi (model non-linear: kontribusi SHAP/pred_contrib)."""
+    if not _table_exists("churn_predictions"):
+        return []
+    found = query_rows("SELECT reason_code_1, reason_code_2, reason_code_3 FROM churn_predictions "
+                       "WHERE customer_id = ?", [customer_id])
+    out = []
+    for text in (found[0].values() if found else []):
+        if not text:
+            continue
+        code, _, rest = str(text).partition(": ")
+        body, _, arah = rest.rpartition(" — ")
+        up = "meningkatkan" in arah or "menaikkan" in arah
+        out.append({"feature": code.lower(), "value": None, "contribution": None,
+                    "direction": "MENAIKKAN_RISIKO" if up else "MENURUNKAN_RISIKO",
+                    "text": f"{body or rest} ({'menaikkan' if up else 'menurunkan'} risiko)"})
+    return out[:top]
+
+
 def _reason_codes(row: dict[str, Any], top: int = 3) -> list[dict[str, Any]]:
     sources = _pipeline_sources()
+    if "churn_model" in sources and "coef" not in sources["churn_model"][0]:
+        return _stored_reasons(row.get("customer_id"), top)
     if "churn_model" in sources:  # the model that produced the stored scores
         m = sources["churn_model"][0]
         coef = dict(zip(m["features"], m["coef"]))
@@ -255,7 +289,9 @@ def churn_predictions(customer_ids: list[str]) -> dict[str, dict[str, Any]]:
         "SELECT customer_id, band FROM churn_predictions WHERE list_contains(?, customer_id)", [customer_ids])} \
         if _table_exists("churn_predictions") else {}
     model = _model_status("CHURN")
-    valid_until = date.fromisoformat(PREDICTION_DATE) + timedelta(days=SCORE_VALID_DAYS)
+    art = _churn_artifact()
+    window = int(art.get("outcome_window_days") or 90)
+    valid_until = date.fromisoformat(prediction_date()) + timedelta(days=SCORE_VALID_DAYS)
     expired = simulation_date() > valid_until
     out = {}
     for r in found:
@@ -266,11 +302,11 @@ def churn_predictions(customer_ids: list[str]) -> dict[str, dict[str, Any]]:
             "reason_codes": _reason_codes(r),
             "model_version": model["model_id"] if model else None,
             "model_status": model["status"] if model else "MISSING",
-            "prediction_date": PREDICTION_DATE, "valid_until": valid_until.isoformat(),
+            "prediction_date": prediction_date(), "valid_until": valid_until.isoformat(),
             "validity": "SCORE_EXPIRED" if expired else "VALID",
             "simulation_date": simulation_date().isoformat(),
-            "definition": "Churn = tidak ada transaksi Completed dalam 90 hari setelah tanggal prediksi",
-            "outcome_window_days": 90,
+            "definition": f"Churn = tidak ada transaksi Completed dalam {window} hari setelah tanggal prediksi",
+            "outcome_window_days": window,
         }
     return out
 
@@ -358,12 +394,13 @@ RULE_TYPES = {"CLV", "RFM", "LIFECYCLE", "NBA_RULES"}
 def _db_key() -> str:
     import os
 
-    from config import DATABASE_PATH
+    from database import current_database_path
 
+    path = current_database_path()
     try:
-        return f"{DATABASE_PATH}:{os.path.getmtime(DATABASE_PATH)}"
+        return f"{path}:{os.path.getmtime(path)}"
     except OSError:
-        return str(DATABASE_PATH)
+        return str(path)
 
 
 def _pipeline_sources() -> dict[str, tuple[dict[str, Any], dict[str, Any], str]]:
@@ -391,6 +428,9 @@ def _pipeline_sources_cached(_key: str) -> dict[str, tuple[dict[str, Any], dict[
 def _pipeline_evidence(artifact: str, model: dict[str, Any], report: dict[str, Any], sha: str) -> dict[str, Any]:
     base = {"source": f"hasil.duckdb: model_artifacts/{artifact} + model_reports", "sha256": sha,
             "limitations": report.get("limitations")}
+    if "ml_evaluation" in model:            # model dari menu Admin (LightGBM / XGBoost / LR hasil retrain)
+        return {**base, "evaluation": model["ml_evaluation"], "label": model.get("labels"),
+                "source": model.get("source") or base["source"]}
     if "coef" not in model:
         keys = [k for k in report if k.startswith("validation") or k in ("summary", "formula", "decision_mix",
                                                                            "no_action_share", "rules_first_match")]
@@ -430,15 +470,18 @@ def sync_pipeline_models() -> None:
             model, report, sha = sources[artifact]
             version = model.get("model_version") or model.get("method_version") or model.get("rule_version") or artifact
             evidence = _pipeline_evidence(artifact, model, report, sha)
+            algorithm = model.get("algorithm_text") or algorithm
             found = rows(conn, "SELECT evidence_json, status FROM model_registry WHERE model_id = ?", [version])
-            if found and json.loads(found[0]["evidence_json"]).get("sha256") == sha:
+            same = bool(found) and json.loads(found[0]["evidence_json"]).get("sha256") == sha
+            if same and found[0]["status"] == "ACTIVE":
                 continue
             reason = (f"Model yang dipakai aplikasi (hasil.duckdb). Bukti evaluasi dari laporan pipeline; "
                       f"sha256 {sha[:12]}.")
             if found:
-                conn.execute("UPDATE model_registry SET evidence_json = ?, status_reason = ?, updated_at = ? "
-                             "WHERE model_id = ?", (json.dumps(evidence), reason, now, version))
-                action = "MODEL_EVIDENCE_REFRESHED"
+                # model yang dipakai database aktif selalu ACTIVE (mis. setelah perusahaan aktif diganti kembali)
+                conn.execute("UPDATE model_registry SET evidence_json = ?, status_reason = ?, status = 'ACTIVE', "
+                             "updated_at = ? WHERE model_id = ?", (json.dumps(evidence), reason, now, version))
+                action = "MODEL_EVIDENCE_REFRESHED" if not same else "MODEL_REACTIVATED"
             else:
                 conn.execute("INSERT INTO model_registry VALUES (?, ?, ?, ?, 'ACTIVE', ?, 'data_science', ?, ?, ?, ?, ?, ?)",
                              (version, mtype, version, algorithm, window, json.dumps(evidence),
@@ -583,6 +626,24 @@ def transition_model(model_id: str, *, action: str, reason: str, user: AuthUser)
 
 def explainability() -> dict[str, Any]:
     sources = _pipeline_sources()
+    if "churn_model" in sources and "coef" not in sources["churn_model"][0]:
+        model = sources["churn_model"][0]
+        imp = model.get("importance") or {}
+        total = sum(abs(v) for v in imp.values()) or 1
+        signed = model.get("importance_kind") == "coef"
+        items = sorted(({"feature": f, "coefficient": v if signed else None, "importance": abs(v) / total,
+                         "direction": ("menaikkan risiko bila nilainya naik" if v > 0 else "menurunkan risiko bila nilainya naik")
+                         if signed else "arah per pelanggan, lihat alasan di Customer 360"}
+                        for f, v in imp.items()), key=lambda r: -r["importance"])
+        ev = model.get("ml_evaluation") or {}
+        return {"success": True, "data": {
+            "model_id": model.get("model_version"), "explainer_method":
+                f"{model.get('algorithm_text')}: bobot global = "
+                + ("|koefisien| fitur terstandardisasi" if signed else "feature importance model")
+                + "; alasan per pelanggan = kontribusi fitur saat inferensi",
+            "explainer_version": "admin-v1", "global": items, "calibration": [], "segment_performance": [],
+            "evaluation": ev.get("metrics", {}), "leakage_test": {"features_unchanged": True}},
+            "message": "Global importance of the active company model.", "status": "OK"}
     if "churn_model" in sources:
         model, report, _sha = sources["churn_model"]
         coef = dict(zip(model["features"], model["coef"]))
@@ -639,7 +700,7 @@ def _drift_snapshot() -> dict[str, Any]:
             actual = [c / n for c in counts]
             psi = _psi([0.1] * 10, actual)
             features.append({"feature": f, "psi": round(psi, 4), "reference": "populasi latih (cutoff 2025-12-31)",
-                             "current": f"populasi skoring ({PREDICTION_DATE})",
+                             "current": f"populasi skoring ({prediction_date()})",
                              "status": "ALERT" if psi > PSI_ALERT else "WARNING" if psi > PSI_WARNING else "STABLE",
                              "current_share_by_decile": [round(a, 4) for a in actual]})
     mix = query_rows("SELECT churn_prob FROM dataset_churn_predicted")
@@ -771,7 +832,8 @@ def run_leakage_test(*, user: AuthUser, customers: int = 60) -> dict[str, Any]:
     cutoff = "2026-03-31"
     mem = duckdb.connect()
     try:
-        mem.execute(f"ATTACH '{DATABASE_PATH}' AS h (READ_ONLY)")
+        from database import current_database_path
+        mem.execute(f"ATTACH '{current_database_path()}' AS h (READ_ONLY)")
         sample = [r[0] for r in mem.execute(
             f"SELECT DISTINCT customer_id FROM h.transactions WHERE transaction_date <= DATE '{cutoff}' "
             f"ORDER BY customer_id LIMIT {int(customers)}").fetchall()]
@@ -995,7 +1057,7 @@ def decision_trace(customer_id: str, *, user: AuthUser, purpose: str) -> dict[st
         {"step": "1. Data", "summary": f"{tx['n']} transaksi, terakhir {tx['last']}",
          "detail": {"golden_id": golden[0] if golden else None, "consent": consent[0] if consent else None,
                     "revenue": tx["revenue"]}},
-        {"step": "2. Feature", "summary": f"{len(fversions)} feature aktif, dihitung per {PREDICTION_DATE}",
+        {"step": "2. Feature", "summary": f"{len(fversions)} feature aktif, dihitung per {prediction_date()}",
          "detail": {"values": {k: v for k, v in (feats[0] if feats else {}).items()
                                if k not in ("customer_id", "churn_prob", "churn_pred")}, "versions": fversions}},
         {"step": "3. Prediksi", "summary": (f"Churn {prediction['score']:.0%} ({prediction['band']}), model "

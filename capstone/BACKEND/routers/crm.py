@@ -331,6 +331,8 @@ def customers(
     lifecycle_stage: str | None = Query(default=None, max_length=60),
     rfm_segment: str | None = Query(default=None, max_length=60),
     identity_status: str | None = Query(default=None, pattern="^(PENDING_REVIEW|RESOLVED_MANUAL)$"),
+    nba_action: str | None = Query(default=None, max_length=60),
+    reco_type: str | None = Query(default=None, pattern="^(CROSS_SELL|UPSELL|BELI_ULANG)$"),
     sort_by: str = Query(
         default="customer_name",
         pattern="^(customer_name|customer_since|historical_spending|last_transaction_date|stored_clv|churn_prob|membership_tier)$",
@@ -350,6 +352,8 @@ def customers(
         lifecycle_stage=lifecycle_stage,
         rfm_segment=rfm_segment,
         identity_status=identity_status,
+        nba_action=nba_action,
+        reco_type=reco_type,
         sort_by=sort_by,
         sort_order=sort_order,
         limit=limit,

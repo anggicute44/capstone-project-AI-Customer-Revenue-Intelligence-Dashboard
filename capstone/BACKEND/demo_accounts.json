@@ -15,8 +15,8 @@
     "default_role": "sales"
   },
   {
-    "email": "product.demo@example.com",
-    "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$B1Y8KEw/UpHXBtd8gnem6A$NHBA9VsQfbUtJtd7ncU0XaBtHCSr/PXIUvRhkfP6jZU",
-    "default_role": "product"
+    "email": "admin.demo@example.com",
+    "password_hash": "$argon2id$v=19$m=65536,t=3,p=4$r5kM9ObI9tCJj51MdCqmmA$DPpGDoK6QmR+HUUhiYSOcIvorC0PiWSC/tWGklpP1uI",
+    "default_role": "admin"
   }
 ]

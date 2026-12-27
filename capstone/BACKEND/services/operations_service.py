@@ -745,7 +745,7 @@ def get_overview() -> dict[str, Any]:
     operational_checks = [
         {
             "name": "Database file",
-            "value": DATABASE_PATH.name,
+            "value": __import__("database").current_database_path().name,
             "status": "Ready",
             "detail": "Read-only DuckDB connection succeeded.",
             "detail_id": "Koneksi DuckDB hanya-baca berhasil.",
@@ -781,7 +781,7 @@ def get_overview() -> dict[str, Any]:
 
     data = {
         "database": {
-            "name": DATABASE_PATH.name,
+            "name": __import__("database").current_database_path().name,
             "status": "Ready",
             "source_tables": source_tables,
             "present_source_count": sum(

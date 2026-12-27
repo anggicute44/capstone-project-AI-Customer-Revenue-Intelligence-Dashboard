@@ -36,11 +36,8 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
 def _user_payload(user: AuthUser) -> dict[str, Any]:
-    dashboard_roles = (
-        ["marketing", "crm", "sales", "product"]
-        if user.is_demo and DEMO_LOGIN_ENABLED
-        else list(user.dashboard_roles)
-    )
+    # Sesi "login demo" terkunci di dashboard yang dipilih saat login (tidak bisa pindah role).
+    dashboard_roles = [user.role] if user.is_demo else list(user.dashboard_roles)
     return {
         "email": user.email,
         "role": user.role,
@@ -192,6 +189,11 @@ def switch_role(
     response: Response,
     user: AuthUser = Depends(get_current_user),
 ) -> dict[str, Any]:
+    if user.is_demo and request.role != user.role:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sesi demo terkunci di dashboard yang dipilih saat login. Logout lalu login dengan role lain.",
+        )
     if user.is_demo:
         updated_user = (
             replace(user, role=request.role, token_version=user.token_version + 1)

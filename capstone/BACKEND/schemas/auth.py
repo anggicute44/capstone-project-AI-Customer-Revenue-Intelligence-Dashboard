@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, SecretStr, field_validator
 
-Role = Literal["marketing", "crm", "sales", "product"]
+Role = Literal["marketing", "crm", "sales", "product", "admin"]
 
 
 class LoginRequest(BaseModel):

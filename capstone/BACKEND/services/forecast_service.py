@@ -43,8 +43,14 @@ def _churn_model() -> dict[str, Any]:
 
 
 def _customer_sql(model: dict[str, Any]) -> str:
-    z = " + ".join(f"({coef!r}) * (({f}) - ({mean!r})) / ({scale!r})"
-                   for f, mean, scale, coef in zip(model["features"], model["mean"], model["scale"], model["coef"]))
+    if "coef" not in model:
+        # model non-linear dari menu Admin: peluang churn per tanggal potong sudah dihitung saat
+        # database perusahaan dibuat (tabel churn_scores_by_cutoff), di sini cukup diambil.
+        z, p_expr = "0", "NULL::DOUBLE"
+    else:
+        z = " + ".join(f"({coef!r}) * (({f}) - ({mean!r})) / ({scale!r})"
+                       for f, mean, scale, coef in zip(model["features"], model["mean"], model["scale"], model["coef"]))
+        p_expr = f"CASE WHEN recency <= 180 AND tenure_days >= 0 THEN 1 / (1 + exp(-({model['intercept']!r} + {z}))) END"
     return f"""
 WITH tx AS (
     SELECT t.transaction_id, t.customer_id, t.transaction_date AS d, t.final_amount AS fa,
@@ -72,13 +78,18 @@ f AS (
 g AS (SELECT *, greatest(CASE WHEN n_all > 1 THEN (last_d - first_d) / (n_all - 1) ELSE tenure_days END, 1)
                 AS avg_days_between_trx FROM f),
 h AS (SELECT *, recency / avg_days_between_trx AS recency_to_avg_gap FROM g)
-SELECT customer_id, first_d, recency, rev30,
-       CASE WHEN recency <= 180 AND tenure_days >= 0 THEN 1 / (1 + exp(-({model['intercept']!r} + {z}))) END AS p
+SELECT customer_id, first_d, recency, rev30, {p_expr} AS p
 FROM h"""
 
 
 def _customers(T: date, model: dict[str, Any]) -> list[dict[str, Any]]:
-    return query_rows(_customer_sql(model), [T])
+    rows_ = query_rows(_customer_sql(model), [T])
+    if "coef" not in model:
+        scores = {r["customer_id"]: r["p"] for r in query_rows(
+            "SELECT customer_id, p FROM churn_scores_by_cutoff WHERE cutoff = ?", [T])}
+        for r in rows_:
+            r["p"] = scores.get(r["customer_id"])
+    return rows_
 
 
 def _cohort(T: date) -> tuple[list[float], float]:
@@ -183,10 +194,13 @@ def _computed(_db_key: str) -> dict[str, Any]:
 
 
 def _db_key() -> str:
+    from database import current_database_path
+
+    path = current_database_path()
     try:
-        return f"{DATABASE_PATH}:{os.path.getmtime(DATABASE_PATH)}"
+        return f"{path}:{os.path.getmtime(path)}"
     except OSError:
-        return str(DATABASE_PATH)
+        return str(path)
 
 
 def _month_label(T: date, k: int) -> str:

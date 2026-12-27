@@ -1,0 +1,88 @@
+{
+  "schema_version": "model_artifact_v1",
+  "artifact": "lifecycle_rules",
+  "created_at": "2026-12-15T12:29:36",
+  "rule_version": "lifecycle_rules_v1",
+  "computed_at": "2026-06-29",
+  "new_days": 60,
+  "active_days": 90,
+  "lapsed_days": 180,
+  "valid_transaction": "transaksi selesai; refund penuh tidak dihitung",
+  "return_rule": "transaksi setelah jeda > 180 hari = 'kembali'",
+  "stages": [
+    {
+      "stage": "NEW",
+      "reason": "Belum pernah bertransaksi",
+      "when": {
+        "field": "has_transaction",
+        "op": "==",
+        "value": false
+      }
+    },
+    {
+      "stage": "NEW",
+      "reason": "Transaksi pertama < 60 hari lalu",
+      "when": {
+        "field": "days_since_first",
+        "op": "<",
+        "value": 60
+      }
+    },
+    {
+      "stage": "REACTIVATED",
+      "reason": "Kembali belanja setelah jeda > 180 hari",
+      "when": {
+        "all": [
+          {
+            "field": "days_since_last",
+            "op": "<=",
+            "value": 90
+          },
+          {
+            "field": "days_since_last_return",
+            "op": "<=",
+            "value": 90
+          }
+        ]
+      }
+    },
+    {
+      "stage": "ACTIVE",
+      "reason": "Belanja terakhir <= 90 hari",
+      "when": {
+        "field": "days_since_last",
+        "op": "<=",
+        "value": 90
+      }
+    },
+    {
+      "stage": "AT_RISK",
+      "reason": "Belanja terakhir 91–180 hari",
+      "when": {
+        "all": [
+          {
+            "field": "days_since_last",
+            "op": ">=",
+            "value": 91
+          },
+          {
+            "field": "days_since_last",
+            "op": "<=",
+            "value": 180
+          }
+        ]
+      }
+    },
+    {
+      "stage": "LAPSED",
+      "reason": "Belanja terakhir > 180 hari",
+      "when": {
+        "always": true
+      }
+    }
+  ],
+  "verification": {
+    "rows_checked": 49998,
+    "mismatch": 0
+  }
+}

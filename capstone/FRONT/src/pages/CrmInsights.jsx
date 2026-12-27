@@ -348,7 +348,7 @@ function ChurnClassificationCard({ isID, c }) {
           </div>
         </div>
       ) : (
-        <Notice tone="info">{T(isID, "Angka evaluasi ambang 0,5 (accuracy, precision, recall, F1) muncul setelah PERBARUI_APLIKASI.bat dijalankan dengan churn.py terbaru.", "Threshold metrics appear after running PERBARUI_APLIKASI.bat with the latest churn.py.")}</Notice>
+        <Notice tone="info">{T(isID, "Evaluasi model (ROC-AUC data uji) ada di AI Governance dan di menu Admin → Hasil.", "Model evaluation (test ROC-AUC) is in AI Governance and in Admin → Results.")}</Notice>
       )}
       <p className="mt-3 text-xs text-[#718198]">{c.rule}</p>
     </Card>

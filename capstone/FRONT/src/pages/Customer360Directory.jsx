@@ -15,7 +15,6 @@ import { formatCount, formatCurrency } from "../utils/format";
 import CustomerTransactionHistory from "./CustomerTransactionHistory";
 import CustomerIntelligence from "./CustomerIntelligence";
 import CustomerTrace from "../components/CustomerTrace";
-import IdentityReview from "../components/IdentityReview";
 import RescorePanel from "../components/RescorePanel";
 
 const EMPTY_VALUE = "Data Not Available";
@@ -39,17 +38,35 @@ const INPUT_CLASS =
 
 const directoryFields = [
   ["customer_id", "Customer ID"],
-  ["golden_customer_id", "Golden Customer ID"],
-  ["identity_status", "Identity Status"],
   ["customer_name", "Customer Name"],
-  ["membership_tier", "Membership Tier"],
+  ["rfm_code", "RFM Code"],
+  ["rfm_segment", "RFM Segment"],
   ["last_transaction_branch", "Last Transaction Branch"],
   ["lifecycle_stage", "Lifecycle"],
   ["churn_risk_band", "Churn Risk Band"],
   ["churn_prob", "Stored Churn Probability"],
+  ["nba_action", "NBA Action"],
+  ["recommended_product", "Recommended Product"],
   ["stored_clv", "Stored CLV"],
   ["last_transaction_date", "Last Transaction"],
 ];
+
+const NBA_TEXT = {
+  RETENTION_CALL_OFFER: ["Telepon retensi", "Retention call"],
+  RETENTION_DISCOUNT_OFFER: ["Diskon retensi", "Retention discount"],
+  REPLENISH_REMINDER: ["Pengingat beli ulang", "Replenish reminder"],
+  BRANCH_APPOINTMENT_SUGGESTION: ["Saran kunjungan cabang", "Branch visit suggestion"],
+  REACTIVATION_OFFER: ["Tawaran reaktivasi", "Reactivation offer"],
+  UPSELL_PREMIUM_OFFER: ["Tawaran upsell", "Upsell offer"],
+  COMPLAINT_RESOLUTION: ["Selesaikan keluhan", "Resolve complaint"],
+  NO_ACTION: ["Tidak ada aksi", "No action"],
+};
+const RECO_TEXT = {
+  CROSS_SELL: ["Cross-sell", "Cross-sell"],
+  UPSELL: ["Upsell", "Upsell"],
+  BELI_ULANG: ["Beli ulang", "Repeat purchase"],
+};
+const pickText = (map, code, isID) => (map[code] ? map[code][isID ? 0 : 1] : code);
 
 const sortFields = [
   ["customer_name", "Customer Name A–Z"],
@@ -296,12 +313,9 @@ function CustomerProfile({
   const currentMembership = profile.current_membership_record || {};
   const membershipRecordStatus = profile.current_membership_record_status;
   const summaryCards = [
-    [isID ? "Status Pelanggan" : "Customer Status", unavailableValue(language)],
-    [isID ? "Status Membership" : "Membership Status", sourceValue(profile.membership_status, language)],
-    [isID ? "Segmen Pelanggan" : "Customer Segment", unavailableValue(language)],
+    [isID ? "ID Pelanggan" : "Customer ID", sourceValue(profile.customer_id, language)],
     [isID ? "Cabang Transaksi Terakhir" : "Last Transaction Branch", sourceValue(location.branch_name, language)],
     [isID ? "Tanggal Registrasi" : "Registration Date", sourceValue(profile.customer_since, language)],
-    [isID ? "Status Identitas" : "Identity Status", sourceValue(profile.identity_status, language)],
   ];
 
   async function copyGoldenId() {
@@ -349,29 +363,10 @@ function CustomerProfile({
               {display(profile.customer_name, undefined, language)}
             </h2>
             <p className="mt-1 text-sm text-[#52677F]">
-              {isID ? "Profil baca-saja berdasarkan Golden Customer ID." : "Read-only profile keyed by Golden Customer ID."}
+              {isID ? "Profil baca-saja berdasarkan ID pelanggan (customer_id)." : "Read-only profile keyed by customer ID (customer_id)."}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-[#EDF4FA] px-3 py-1.5 text-xs font-semibold text-[#1455A0]">
-              {profile.identity_status === "PROVISIONAL"
-                ? isID ? "ID Sementara" : "Provisional ID"
-                : display(profile.identity_status)}
-            </span>
-            <button
-              type="button"
-              onClick={copyGoldenId}
-              className="rounded-md border border-[#DCE3EC] px-3 py-2 text-sm font-semibold text-[#1455A0]"
-            >
-              {isID ? "Salin Golden ID" : "Copy Golden ID"}
-            </button>
-          </div>
         </div>
-        <p role="status" aria-live="polite" className="mt-2 min-h-5 text-xs text-[#52677F]">
-          {copyResult?.goldenId === profile.golden_customer_id
-            ? copyResult.message
-            : ""}
-        </p>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {summaryCards.map(([label, value]) => (
             <div key={label} className="rounded-lg border border-[#E8EDF3] bg-[#F7F9FC] p-4">
@@ -383,10 +378,6 @@ function CustomerProfile({
           ))}
         </div>
         <nav aria-label={isID ? "Aksi profil" : "Profile actions"} className="mt-4 flex flex-wrap gap-4 text-sm font-semibold text-[#1455A0]">
-          <a href={role === "CRM" && !isDemo ? "#customer-source-identities" : "#customer-profile-identity"}>
-            {isID ? "Lihat detail identitas" : "View Identity Details"}
-          </a>
-          <a href="#customer-membership-history">{isID ? "Lihat riwayat membership" : "View Membership History"}</a>
           <button type="button" onClick={onOpenTransactions} className="text-left">
             {isID ? "Lihat transaksi pelanggan" : "View Customer Transactions"}
           </button>
@@ -400,51 +391,9 @@ function CustomerProfile({
         <DataGrid
           language={language}
           items={[
-            ["Golden Customer ID", isProvisional(profile) ? goldenIdText(profile, isID) : sourceValue(profile.golden_customer_id, language)],
-            [isID ? "ID Pelanggan Asli" : "Original Customer ID", sourceValue((profile.linked_customer_ids || [profile.customer_id]).join(", "), language)],
+            [isID ? "ID Pelanggan" : "Customer ID", sourceValue(profile.customer_id, language)],
             [isID ? "Nama Pelanggan" : "Customer Name", sourceValue(profile.customer_name, language)],
-            [isID ? "Status Pelanggan" : "Customer Status", unavailableValue(language)],
-            [isID ? "Tipe Pelanggan" : "Customer Type", unavailableValue(language)],
             [isID ? "Tanggal Registrasi" : "Registration Date", sourceValue(profile.customer_since, language)],
-            [isID ? "Terakhir Diperbarui" : "Last Updated", unavailableValue(language)],
-          ]}
-        />
-        <p className="mt-3 text-sm text-[#52677F]">
-          {isID
-            ? "Status pelanggan umum, tipe pelanggan, dan waktu pembaruan tidak tersedia pada sumber. Status membership ditampilkan terpisah."
-            : "Generic customer status, customer type, and update timestamp are absent from the source. Membership status is shown separately."}
-        </p>
-      </DetailCard>
-
-      <DetailCard title={isID ? "Nilai Akun dari Data CRM" : "CRM Account Values"}>
-        <p className="mb-4 text-sm text-[#52677F]">
-          {isID
-            ? "Nilai berikut dibaca dari kolom customer CRM dan ditampilkan apa adanya; aturan membership atau nilai tidak dihitung ulang."
-            : "These values come from the CRM customer record and are displayed as recorded; membership and value rules are not recalculated."}
-        </p>
-        <DataGrid
-          language={language}
-          items={[
-            [
-              isID ? "Total Spend Tercatat CRM" : "CRM Recorded Total Spend",
-              profile.crm_recorded_total_spend == null
-                ? unavailableValue(language)
-                : formatCurrency(profile.crm_recorded_total_spend),
-            ],
-            [
-              isID ? "Loyalty Points" : "Loyalty Points",
-              profile.loyalty_points == null
-                ? unavailableValue(language)
-                : formatCount(profile.loyalty_points),
-            ],
-            [
-              isID ? "Aturan Validitas Membership (sumber)" : "Membership Validity Rule (source)",
-              sourceValue(profile.validity_rule, language),
-            ],
-            [
-              isID ? "Catatan Tier Asli CRM" : "Source CRM Tier Note",
-              sourceValue(profile.tier_note, language),
-            ],
           ]}
         />
       </DetailCard>
@@ -467,8 +416,8 @@ function CustomerProfile({
       <DetailCard title={isID ? "Lokasi Cabang Teramati" : "Observed Branch Location"}>
         <p className="mb-4 text-sm text-[#52677F]">
           {isID
-            ? "Lokasi berasal dari cabang pada transaksi selesai terbaru; ini bukan alamat tempat tinggal pelanggan. Schema cabang tidak memiliki provinsi atau negara."
-            : "Location is the branch on the latest completed transaction; it is not the customer's residence. The branch schema has no province or country fields."}
+            ? "Lokasi berasal dari cabang pada transaksi selesai terbaru; ini bukan alamat tempat tinggal pelanggan."
+            : "Location is the branch on the latest completed transaction; it is not the customer's residence."}
         </p>
         <DataGrid
           language={language}
@@ -476,92 +425,10 @@ function CustomerProfile({
             ["Branch ID", sourceValue(location.branch_id, language)],
             ["Branch Name", sourceValue(location.branch_name, language)],
             ["City", sourceValue(location.city, language)],
-            ["Province", unavailableValue(language)],
-            ["Region", sourceValue(location.region, language)],
-            ["Country", unavailableValue(language)],
-            [isID ? "Alamat Cabang" : "Branch Address", sourceValue(location.address, language)],
           ]}
         />
       </DetailCard>
 
-      <DetailCard title={isID ? "Informasi Membership" : "Membership Information"}>
-        <DataGrid
-          language={language}
-          items={[
-            ["Membership ID", unavailableValue(language)],
-            [isID ? "Tipe Membership" : "Membership Type", sourceValue(profile.membership_tier, language)],
-            [isID ? "Status Membership" : "Membership Status", sourceValue(profile.membership_status, language)],
-            [
-              isID ? "Tanggal Mulai Membership" : "Membership Start Date",
-              membershipRecordStatus === "AVAILABLE"
-                ? sourceValue(currentMembership.membership_start, language)
-                : unavailableValue(language),
-            ],
-            [
-              isID ? "Tanggal Berakhir Membership" : "Membership Expiry Date",
-              membershipRecordStatus === "AVAILABLE"
-                ? sourceNull(currentMembership.membership_end, language)
-                : unavailableValue(language),
-            ],
-            [isID ? "Tanggal Renewal Terakhir" : "Last Renewal Date", unavailableValue(language)],
-          ]}
-        />
-        {membershipRecordStatus === "AMBIGUOUS" && (
-          <p role="status" className="mt-3 text-sm text-[#87521A]">
-            {isID
-              ? "Terdapat lebih dari satu riwayat yang ditandai current; tanggal membership aktif tidak dipilih otomatis."
-              : "Multiple history rows are marked current; no active membership dates were selected automatically."}
-          </p>
-        )}
-        <p className="mt-3 text-sm text-[#52677F]">
-          {isID
-              ? "Sumber renewal khusus dan tanggal renewal terakhir tidak tersedia. Riwayat membership tidak ditafsirkan sebagai riwayat renewal."
-              : "No dedicated renewal source or last renewal date is available. Membership history is not interpreted as renewal history."}
-        </p>
-      </DetailCard>
-
-      <DetailCard title={isID ? "Klasifikasi Pelanggan" : "Customer Classification"}>
-        <DataGrid
-          language={language}
-          items={[
-            [isID ? "Segmen Pelanggan" : "Customer Segment", unavailableValue(language)],
-            [isID ? "Tahap Siklus Hidup" : "Customer Lifecycle Stage", unavailableValue(language)],
-            [isID ? "Tingkat Nilai Pelanggan" : "Customer Value Tier", unavailableValue(language)],
-            [isID ? "Sumber Akuisisi" : "Customer Acquisition Source", unavailableValue(language)],
-          ]}
-        />
-        <p className="mt-3 text-sm text-[#52677F]">
-          {isID
-            ? "Segmentasi, lifecycle, value tier, dan sumber akuisisi tidak dibuat dari asumsi."
-            : "Segment, lifecycle, value tier, and acquisition source are not inferred."}
-        </p>
-      </DetailCard>
-
-      <DetailCard id="customer-profile-identity" title={isID ? "Akun & Identitas" : "Account & Identity Information"}>
-        <DataGrid
-          language={language}
-          items={[
-            ["Golden Customer ID", isProvisional(profile) ? goldenIdText(profile, isID) : sourceValue(profile.golden_customer_id, language)],
-            ["Canonical Customer ID", unavailableValue(language)],
-            ["Original Customer ID", sourceValue((profile.linked_customer_ids || [profile.customer_id]).join(", "), language)],
-            ["Source Systems", sourceValue(profile.source_systems?.join(", "), language)],
-            [isID ? "Status Resolusi Identitas" : "Identity Resolution Status", sourceValue(profile.identity_status, language)],
-            [isID ? "Jumlah Identitas Tertaut" : "Linked Identities Count", sourceValue(profile.linked_identities_count, language)],
-            [isID ? "Tanggal Resolusi Terakhir" : "Last Identity Resolution Date", unavailableValue(language)],
-            [isID ? "Waktu Pembuatan Golden ID Sementara" : "Provisional Golden ID Created At", sourceValue(profile.golden_customer_id_created_at, language)],
-          ]}
-        />
-        <p className="mt-3 text-sm text-[#52677F]">
-          {isID
-            ? "Golden ID adalah kunci profil ini. Transaksi, belanja, komplain, dan interaksi dijumlahkan dari semua ID CRM yang tertaut; consent memakai aturan opt-out menang."
-            : "The Golden ID keys this profile. Transactions, spending, complaints and interactions are summed over every linked CRM ID; consent uses opt-out wins."}
-          {profile.model_scores_customer_id && (isID
-            ? ` Skor model (churn, CLV, RFM, NBA) masih dari ID utama ${profile.model_scores_customer_id} sampai proses identitas & model berikutnya.`
-            : ` Model scores (churn, CLV, RFM, NBA) still come from the primary ID ${profile.model_scores_customer_id} until the next identity & model run.`)}
-        </p>
-      </DetailCard>
-
-      <LinkedSources sources={profile.linked_sources || []} language={language} />
     </div>
   );
 }
@@ -706,42 +573,6 @@ function CustomerProfileTab({
           ]}
         />
       </DetailCard>
-      <ActivityTable
-        id="customer-membership-history"
-        title={isID ? "Riwayat Membership" : "Membership History"}
-        fields={[
-          ["membership_tier", "Tier"],
-          ["membership_start", "Start Date"],
-          ["membership_end", "End Date"],
-          ["is_current", "Current"],
-          ["change_reason", "Change Reason"],
-        ]}
-        rows={membershipRows}
-        emptyMessage={isID ? "Tidak ada riwayat membership." : "No membership history."}
-      />
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-[#8290A1]">
-          {formatCount(membershipCount)} {isID ? "catatan membership" : "membership records"}
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={membershipOffset === 0 || memberships.loading}
-            onClick={() => setMembershipOffset((value) => Math.max(0, value - membershipLimit))}
-            className="rounded-md border border-[#DCE3EC] px-3 py-2 text-xs disabled:opacity-40"
-          >
-            {isID ? "Sebelumnya" : "Previous"}
-          </button>
-          <button
-            type="button"
-            disabled={membershipOffset + membershipRows.length >= membershipCount || memberships.loading}
-            onClick={() => setMembershipOffset((value) => value + membershipLimit)}
-            className="rounded-md border border-[#DCE3EC] px-3 py-2 text-xs disabled:opacity-40"
-          >
-            {isID ? "Berikutnya" : "Next"}
-          </button>
-        </div>
-      </div>
       <DetailCard title={isID ? "Campaign & Interaksi Digital" : "Campaign & Digital Interactions"}>
         <ActivityTable
           fields={[
@@ -763,7 +594,7 @@ function CustomerProfileTab({
       <DataGrid
         language={language}
         items={[
-          ["Renewal Eligibility", intelligence.renewal_eligibility?.reason],
+          [isID ? "Rekomendasi Produk" : "Product Recommendation", intelligence.product_recommendation?.reason],
           ["Product Eligibility", intelligence.product_eligibility?.reason],
           ["Recommended Action", intelligence.recommended_action?.reason],
         ]}
@@ -798,8 +629,8 @@ function Customer360Detail({ customer, language, role, isDemo, onBack, onClose }
         eyebrow="CUSTOMER 360"
         title={profile.customer_name || customer.customer_name || EMPTY_VALUE}
         description={{
-          id: `Golden ID ${customer.golden_customer_id} · ID CRM ${linkedIds.join(", ")} · Data mengikuti batas akses role ${role}.`,
-          en: `Golden ID ${customer.golden_customer_id} · CRM ID ${linkedIds.join(", ")} · Data follows the ${role} role access boundary.`,
+          id: `ID pelanggan ${customer.customer_id} · Data mengikuti batas akses role ${role}.`,
+          en: `Customer ID ${customer.customer_id} · Data follows the ${role} role access boundary.`,
         }}
         actions={
           <button type="button" onClick={onClose} aria-label={isID ? "Tutup detail" : "Close details"} className="rounded-lg border border-[#DCE3EC] bg-white p-2 text-[#52677F]">
@@ -935,6 +766,8 @@ export default function Customer360Directory({
   const [lifecycleStage, setLifecycleStage] = useState("");
   const [rfmSegment, setRfmSegment] = useState("");
   const [identityStatus, setIdentityStatus] = useState("");
+  const [nbaAction, setNbaAction] = useState("");
+  const [recoType, setRecoType] = useState("");
   const [sortKey, setSortKey] = useState("customer_name");
   const [sortAscending, setSortAscending] = useState(true);
   const [page, setPage] = useState(1);
@@ -951,6 +784,8 @@ export default function Customer360Directory({
     lifecycle_stage: lifecycleStage || undefined,
     rfm_segment: rfmSegment || undefined,
     identity_status: identityStatus || undefined,
+    nba_action: nbaAction || undefined,
+    reco_type: recoType || undefined,
     sort_by: sortKey,
     sort_order: sortAscending ? "asc" : "desc",
     limit: pageSize,
@@ -1000,7 +835,6 @@ export default function Customer360Directory({
           en: "Search, filter, and open Customer 360. All roles see identities and non-contact summaries; contact, consent, and complaint data are restricted to CRM.",
         }}
       />
-      <IdentityReview language={language} role={role} onChanged={directory.retry} />
       <ApiState
         loading={directory.loading}
         error={directory.error}
@@ -1019,13 +853,6 @@ export default function Customer360Directory({
               placeholder={isID ? "Cari Customer..." : "Search Customer..."}
               className="w-full rounded-md border border-[#DCE3EC] py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#0868B2]"
             />
-          </label>
-          <label>
-            <span className="sr-only">{isID ? "Membership" : "Membership"}</span>
-            <select value={membershipTier} onChange={(event) => { setMembershipTier(event.target.value); setPage(1); }} className={INPUT_CLASS}>
-              <option value="">{isID ? "Semua Membership" : "All Membership Tiers"}</option>
-              {(options.membership_tiers || []).map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
           </label>
           <label>
             <span className="sr-only">{isID ? "Cabang transaksi terakhir" : "Last transaction branch"}</span>
@@ -1056,11 +883,17 @@ export default function Customer360Directory({
             </select>
           </label>
           <label>
-            <span className="sr-only">{isID ? "Status Golden ID" : "Golden ID status"}</span>
-            <select value={identityStatus} onChange={(event) => { setIdentityStatus(event.target.value); setPage(1); }} className={INPUT_CLASS}>
-              <option value="">{isID ? "Semua Status Golden ID" : "All Golden ID Statuses"}</option>
-              <option value="PENDING_REVIEW">{isID ? "PENDING — perlu cek manual" : "PENDING — needs manual review"}</option>
-              <option value="RESOLVED_MANUAL">{isID ? "Sudah diputuskan manual" : "Resolved manually"}</option>
+            <span className="sr-only">{isID ? "Aksi NBA" : "NBA action"}</span>
+            <select value={nbaAction} onChange={(event) => { setNbaAction(event.target.value); setPage(1); }} className={INPUT_CLASS}>
+              <option value="">{isID ? "Semua Aksi NBA" : "All NBA Actions"}</option>
+              {(options.nba_actions || []).map((value) => <option key={value} value={value}>{pickText(NBA_TEXT, value, isID)}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">{isID ? "Jenis rekomendasi produk" : "Product recommendation type"}</span>
+            <select value={recoType} onChange={(event) => { setRecoType(event.target.value); setPage(1); }} className={INPUT_CLASS}>
+              <option value="">{isID ? "Semua Jenis Rekomendasi" : "All Recommendation Types"}</option>
+              {(options.reco_types || []).map((value) => <option key={value} value={value}>{pickText(RECO_TEXT, value, isID)}</option>)}
             </select>
           </label>
           <label>
@@ -1079,18 +912,21 @@ export default function Customer360Directory({
           </button>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left text-sm">
+          <table className="w-full min-w-[1300px] text-left text-sm">
             <thead className="bg-[#F7F9FC] text-xs font-semibold uppercase tracking-wide text-[#5A6B80]">
               <tr>{directoryFields.map(([field, label]) => <th key={label} className="px-4 py-3">{isID ? ({
                 customer_id: "ID Pelanggan",
                 golden_customer_id: "Golden Customer ID",
                 identity_status: "Status Identitas",
                 customer_name: "Nama Pelanggan",
-                membership_tier: "Tingkat Membership",
+                rfm_code: "Kode RFM",
+                rfm_segment: "Segmen RFM",
                 last_transaction_branch: "Cabang Transaksi Terakhir",
                 lifecycle_stage: "Lifecycle",
                 churn_risk_band: "Band Risiko Churn",
                 churn_prob: "Probabilitas Churn Tersimpan",
+                nba_action: "Aksi NBA",
+                recommended_product: "Rekomendasi Produk",
                 stored_clv: "CLV Tersimpan",
                 last_transaction_date: "Transaksi Terakhir",
               })[field] || label : label}</th>)}</tr>
@@ -1110,7 +946,15 @@ export default function Customer360Directory({
                           <div className="text-xs text-[#52677F]">{isID ? "menunggu review" : "awaiting review"}</div>
                           <div className="text-xs text-[#52677F]">{isID ? "ID sementara: " : "provisional ID: "}{customer.golden_customer_id}</div>
                         </div>
-                      ) : field === "identity_status" ? display(customer.identity_status)
+                      ) : field === "rfm_code" ? <span className="whitespace-nowrap">{customer.rfm_code || "—"}</span>
+                        : field === "nba_action" ? (customer.nba_action ? pickText(NBA_TEXT, customer.nba_action, isID) : "—")
+                        : field === "recommended_product" ? (customer.recommended_product ? (
+                          <div title={customer.reco_type === "BELI_ULANG" ? "" : `${isID ? "Dasar" : "Based on"}: ${customer.reco_basis_product}`}>
+                            <div>{customer.recommended_product}</div>
+                            <div className="text-xs text-[#52677F]">{pickText(RECO_TEXT, customer.reco_type, isID)}</div>
+                          </div>
+                        ) : "—")
+                        : field === "identity_status" ? display(customer.identity_status)
                         : field === "stored_clv" ? formatCurrency(customer[field])
                         : field === "churn_prob" ? customer[field] == null ? EMPTY_VALUE : `${(Number(customer[field]) * 100).toFixed(2)}%`
                           : field === "completed_transactions" ? formatCount(customer[field])

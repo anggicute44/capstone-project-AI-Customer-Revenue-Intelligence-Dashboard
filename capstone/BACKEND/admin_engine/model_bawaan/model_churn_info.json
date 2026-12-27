@@ -1,0 +1,37 @@
+{
+  "dilatih_sampai": "2026-06-30",
+  "fitur": [
+    "recency_days",
+    "frequency_365",
+    "monetary_365",
+    "monetary_90",
+    "avg_order_value",
+    "avg_days_between",
+    "recency_to_avg_gap",
+    "tenure_days",
+    "unique_products",
+    "complaints_90d",
+    "open_complaints"
+  ],
+  "label": "churn = tidak ada pembelian bersih dalam 90 hari setelah tanggal potong",
+  "model": [
+    {
+      "algoritma": "Logistic Regression",
+      "file": "model_churn_logistic_regression.joblib",
+      "auc_validasi": 0.8155,
+      "status": "CANDIDATE"
+    },
+    {
+      "algoritma": "LightGBM",
+      "file": "model_churn_lightgbm.joblib",
+      "auc_validasi": 0.8292,
+      "status": "ACTIVE"
+    },
+    {
+      "algoritma": "XGBoost",
+      "file": "model_churn_xgboost.joblib",
+      "auc_validasi": 0.8281,
+      "status": "CANDIDATE"
+    }
+  ]
+}

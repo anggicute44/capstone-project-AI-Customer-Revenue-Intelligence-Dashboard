@@ -9,7 +9,10 @@ from collections.abc import Iterator
 
 from config import AUTH_DB_PATH
 
-ROLES = frozenset({"marketing", "crm", "sales", "product"})
+USER_ROLES = frozenset({"marketing", "crm", "sales", "product"})
+# "admin" hanya untuk sesi demo / akun bersama (menu Admin: upload, retrain, inferensi, pengaturan aturan).
+# Akun pengguna tersimpan tetap memakai 4 role lama, jadi tabel auth_users tidak perlu dimigrasi.
+ROLES = USER_ROLES | {"admin"}
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,13 @@ def _connection() -> Iterator[sqlite3.Connection]:
 
 def initialize_auth_store() -> None:
     with _connection() as connection:
+        # Tabel sesi demo versi lama belum mengizinkan role admin. Isinya hanya sesi sementara,
+        # jadi cukup dibuat ulang (pengguna demo yang sedang login perlu login lagi).
+        old = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'auth_demo_sessions'"
+        ).fetchone()
+        if old and "'admin'" not in (old[0] or ""):
+            connection.execute("DROP TABLE auth_demo_sessions")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS auth_users (
@@ -63,7 +73,7 @@ def initialize_auth_store() -> None:
             CREATE TABLE IF NOT EXISTS auth_demo_sessions (
                 session_id TEXT PRIMARY KEY,
                 email TEXT NOT NULL,
-                role TEXT NOT NULL CHECK (role IN ('marketing', 'crm', 'sales', 'product')),
+                role TEXT NOT NULL CHECK (role IN ('marketing', 'crm', 'sales', 'product', 'admin')),
                 token_version INTEGER NOT NULL DEFAULT 0,
                 expires_at TEXT NOT NULL
             )
@@ -115,6 +125,7 @@ def _user_roles(connection: sqlite3.Connection, user_id: str) -> tuple[str, ...]
             WHEN 'crm' THEN 1
             WHEN 'sales' THEN 2
             WHEN 'product' THEN 3
+            ELSE 4
         END
         """,
         (user_id,),
@@ -149,7 +160,7 @@ def get_user_by_id(user_id: str) -> AuthUser | None:
 def create_demo_session(email: str, role: str, expires_at: datetime) -> AuthUser:
     normalized_email = email.strip()
     if role not in ROLES:
-        raise ValueError("Role must be marketing, crm, sales, or product.")
+        raise ValueError("Role must be marketing, crm, sales, product, or admin.")
     if not normalized_email:
         raise ValueError("Email is required.")
 
@@ -201,7 +212,7 @@ def get_demo_user_by_id(session_id: str) -> AuthUser | None:
 
 def update_demo_session_role(session_id: str, role: str) -> AuthUser | None:
     if role not in ROLES:
-        raise ValueError("Role must be marketing, crm, sales, or product.")
+        raise ValueError("Role must be marketing, crm, sales, product, or admin.")
 
     initialize_auth_store()
     with _connection() as connection:
@@ -218,7 +229,7 @@ def update_demo_session_role(session_id: str, role: str) -> AuthUser | None:
 def create_user(email: str, role: str, password_hash: str) -> AuthUser:
     normalized_email = email.strip().casefold()
     if role not in ROLES:
-        raise ValueError("Role must be marketing, crm, sales, or product.")
+        raise ValueError("Role must be marketing, crm, sales, product, or admin.")
     if not normalized_email or not password_hash:
         raise ValueError("Email and password hash are required.")
 
@@ -247,8 +258,8 @@ def create_users(accounts: list[tuple[str, str, str]]) -> list[AuthUser]:
     normalized_accounts = []
     for email, role, password_hash in accounts:
         normalized_email = email.strip().casefold()
-        if role not in ROLES:
-            raise ValueError("Role must be marketing, crm, sales, or product.")
+        if role not in USER_ROLES:
+            raise ValueError("Role must be marketing, crm, sales, product, or admin.")
         if not normalized_email or not password_hash:
             raise ValueError("Email and password hash are required.")
         normalized_accounts.append((normalized_email, role, password_hash))
@@ -306,7 +317,7 @@ def increment_token_version(user_id: str) -> bool:
 
 def set_user_role(user_id: str, role: str) -> bool:
     if role not in ROLES:
-        raise ValueError("Role must be marketing, crm, sales, or product.")
+        raise ValueError("Role must be marketing, crm, sales, product, or admin.")
     initialize_auth_store()
     with _connection() as connection:
         result = connection.execute(
@@ -334,7 +345,7 @@ def set_user_roles(
     default_role: str,
 ) -> bool:
     normalized_roles = tuple(dict.fromkeys(roles))
-    if not normalized_roles or any(role not in ROLES for role in normalized_roles):
+    if not normalized_roles or any(role not in USER_ROLES for role in normalized_roles):
         raise ValueError("Roles must include one or more valid dashboard roles.")
     if default_role not in normalized_roles:
         raise ValueError("The default role must be included in the assigned roles.")

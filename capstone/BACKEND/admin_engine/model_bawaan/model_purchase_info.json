@@ -1,0 +1,37 @@
+{
+  "dilatih_sampai": "2026-06-30",
+  "fitur": [
+    "recency_days",
+    "frequency_365",
+    "monetary_365",
+    "monetary_90",
+    "avg_order_value",
+    "avg_days_between",
+    "recency_to_avg_gap",
+    "tenure_days",
+    "unique_products",
+    "complaints_90d",
+    "open_complaints"
+  ],
+  "label": "purchase = ada minimal satu pembelian bersih dalam 30 hari setelah tanggal potong",
+  "model": [
+    {
+      "algoritma": "Logistic Regression",
+      "file": "model_purchase_logistic_regression.joblib",
+      "auc_validasi": 0.7776,
+      "status": "CANDIDATE"
+    },
+    {
+      "algoritma": "LightGBM",
+      "file": "model_purchase_lightgbm.joblib",
+      "auc_validasi": 0.7889,
+      "status": "CANDIDATE"
+    },
+    {
+      "algoritma": "XGBoost",
+      "file": "model_purchase_xgboost.joblib",
+      "auc_validasi": 0.7891,
+      "status": "ACTIVE"
+    }
+  ]
+}

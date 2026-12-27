@@ -1286,8 +1286,15 @@ def get_propensity_overview() -> dict[str, Any]:
     as_of = query_rows("SELECT CAST(max(as_of_date) AS VARCHAR) AS d FROM propensity_scores")[0]["d"]
     has_lifecycle = query_rows(
         "SELECT count(*) AS n FROM information_schema.tables WHERE table_name = 'lifecycle_segments'")[0]["n"]
+    try:      # judul dari artefak model yang dipakai database aktif (perusahaan dari menu Admin)
+        art_titles = {r["artifact"]: json.loads(r["content_json"]).get("title")
+                      for r in query_rows("SELECT artifact, content_json FROM model_artifacts")}
+    except Exception:
+        art_titles = {}
+    title_key = {"service_booking": "svc_booking_model", "retail_purchase": "retail_purchase_model"}
     models = []
     for key, col, band_col, mtype, text in PROPENSITY_MODELS:
+        text = art_titles.get(title_key[key]) or text
         summary = query_rows(f"""
             SELECT count({col}) AS scored, (SELECT count(*) FROM crm_customers) - count({col}) AS not_scored,
                    round(avg({col}), 4) AS avg_score
@@ -1310,10 +1317,12 @@ def get_propensity_overview() -> dict[str, Any]:
                        **summary, "bands": bands, "distribution": distribution, "by_lifecycle": by_lifecycle})
     return {"success": True,
             "data": {"available": True, "as_of_date": as_of, "models": models,
-                     "band_rule": "Band berdasarkan peringkat skor: VERY_HIGH = 10% teratas, HIGH = 10–30%, "
-                                  "MEDIUM = 30–60%, LOW = sisanya (sama dengan model di AI Governance).",
-                     "note": "Skor dipakai NBA untuk REPLENISH_REMINDER (produk) dan BRANCH_APPOINTMENT_SUGGESTION "
-                             "(layanan). Pelanggan > 180 hari tanpa transaksi tidak diskor."},
+                     "band_rule": ("Band berdasarkan nilai skor: LOW ≤ 30%, MEDIUM 30–50%, HIGH 50–70%, VERY_HIGH > 70%."
+                                   if art_titles else
+                                   "Band berdasarkan peringkat skor: VERY_HIGH = 10% teratas, HIGH = 10–30%, "
+                                   "MEDIUM = 30–60%, LOW = sisanya (sama dengan model di AI Governance)."),
+                     "note": "Skor dipakai NBA untuk memilih aksi (pengingat beli ulang, saran booking, tawaran upsell). "
+                             "Pelanggan yang di luar populasi aktif tidak diskor."},
             "message": "Propensity score overview.", "status": "OK"}
 
 
@@ -1401,7 +1410,7 @@ def create_risk_list(payload: dict[str, Any], *, user: AuthUser) -> dict[str, An
     criteria: dict[str, Any] = {}
     ids = list(dict.fromkeys(payload.get("customer_ids") or []))
     sim = governance.simulation_date()
-    valid_until = date.fromisoformat(governance.PREDICTION_DATE) + timedelta(days=governance.SCORE_VALID_DAYS)
+    valid_until = date.fromisoformat(governance.prediction_date()) + timedelta(days=governance.SCORE_VALID_DAYS)
     if sim > valid_until:
         raise HTTPException(status_code=409, detail=f"SCORE_EXPIRED: skor churn berlaku sampai {valid_until}.")
     if not ids and not governance.churn_model_available():
