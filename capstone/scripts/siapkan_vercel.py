@@ -1,8 +1,13 @@
 """Siapkan paket deploy Vercel dari aplikasi lokal (dipanggil DEPLOY_VERCEL.bat).
 
-Vercel tidak punya penyimpanan permanen, jadi versi online dibuat "baca saja":
-hasil proses terakhir di aplikasi lokal (perusahaan aktif, model, hasil inferensi, database dashboard)
-ikut dikemas ke dalam deploy. Upload / inferensi / retrain tetap dilakukan di aplikasi lokal.
+Mode bawaan (ONLINE): menu Admin di versi online bisa upload data, retrain, inferensi, dan
+menjadikan perusahaan aktif. Karena Vercel tidak punya disk permanen, folder admin_data disimpan di
+Vercel Blob (lihat BACKEND/blob_sync.py). Data perusahaan dari laptop TIDAK ikut dikemas; versi online
+mulai kosong dan diisi lewat upload di menu Admin (pakai data kecil, mis. New Data/demo_vercel).
+Bila Blob store belum terhubung ke project, versi online otomatis menjadi "baca saja".
+
+Mode --readonly (cara lama): hasil proses terakhir perusahaan aktif di laptop ikut dikemas,
+upload / inferensi / retrain hanya di aplikasi lokal.
 
 Hasil: folder _vercel_deploy di samping file ini (folder .vercel di dalamnya dipertahankan).
 """
@@ -69,6 +74,79 @@ except Exception:  # pragma: no cover
 __all__ = ["app"]
 '''
 
+API_INDEX_ONLINE = '''"""Vercel Python entrypoint: aplikasi V-TEKI versi online dengan menu Admin aktif (data di Vercel Blob)."""
+
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# LightGBM butuh libgomp.so.1; runtime Vercel belum tentu menyediakannya.
+try:
+    ctypes.CDLL("libgomp.so.1", mode=ctypes.RTLD_GLOBAL)
+except OSError:
+    _gomp = ROOT / "vercel_vendor" / "libgomp.so.1"
+    if _gomp.exists():
+        ctypes.CDLL(str(_gomp), mode=ctypes.RTLD_GLOBAL)
+
+ADMIN_DATA = Path(os.getenv("VTEKI_ADMIN_DATA_TMP", "/tmp/vteki_admin_data"))
+ADMIN_DATA.mkdir(parents=True, exist_ok=True)
+os.environ.setdefault("VTEKI_PUBLIC_DEMO", "true")
+os.environ.setdefault("VTEKI_ENVIRONMENT", "demo")
+os.environ.setdefault("VTEKI_AUTH_TOKEN_TTL_SECONDS", "3600")
+if os.getenv("VERCEL"):
+    os.environ.setdefault("VTEKI_AUTH_COOKIE_SECURE", "true")
+os.environ.setdefault("VTEKI_SKIP_TEAM_IMPORT", "true")
+os.environ.setdefault("VTEKI_SKIP_CHURN_UPDATE", "true")
+os.environ["VTEKI_ADMIN_DATA"] = str(ADMIN_DATA)
+os.environ.setdefault("VTEKI_BLOB_SYNC", "true")
+os.environ.setdefault(
+    "VTEKI_CORS_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,"
+    "https://vteki-cri-capstone-staging.vercel.app,"
+    "https://vteki-cri-kevin.vercel.app,"
+    "https://vteki-cri-kevin-git-main-kevin-7fbf.vercel.app",
+)
+# Database cadangan (kosong, hanya struktur tabel) dipakai sampai ada perusahaan aktif.
+os.environ.setdefault("DATABASE_PATH", str(ROOT / "vercel_data" / "template.duckdb"))
+sys.path.insert(0, str(ROOT / "BACKEND"))
+
+import blob_sync  # noqa: E402
+
+# Tanpa Blob store yang terhubung, data tidak bisa disimpan permanen: jadikan baca saja.
+os.environ.setdefault("VTEKI_READONLY_ADMIN", "false" if blob_sync.has_credentials() else "true")
+
+from main import app  # noqa: E402
+
+app.add_middleware(blob_sync.BlobSyncMiddleware)
+
+try:
+    from auth_store import initialize_auth_store
+    from config import validate_auth_configuration
+    from team_data_bootstrap import seed_demo_workflow
+    from workflow_store import initialize_workflow_store
+
+    validate_auth_configuration()
+    initialize_auth_store()
+    initialize_workflow_store()
+    seed_demo_workflow()
+except Exception:  # pragma: no cover
+    import logging
+
+    logging.getLogger("vteki.vercel").exception("Startup initialisation failed")
+
+try:
+    blob_sync.pull(force=True)
+except Exception:  # pragma: no cover
+    import logging
+
+    logging.getLogger("vteki.vercel").exception("Gagal menarik data awal dari Vercel Blob")
+
+__all__ = ["app"]
+'''
+
 VERCEL_JSON = {
     "$schema": "https://openapi.vercel.sh/vercel.json",
     "framework": None,
@@ -77,8 +155,8 @@ VERCEL_JSON = {
     "outputDirectory": "FRONT/dist",
     "functions": {
         "api/index.py": {
-            "includeFiles": "{BACKEND/**,vercel_data/**}",
-            "maxDuration": 60,
+            "includeFiles": "{BACKEND/**,vercel_data/**,vercel_vendor/**}",
+            "maxDuration": 300,
             "memory": 2048,
         }
     },
@@ -100,6 +178,12 @@ pandas>=2.2
 numpy
 python-multipart>=0.0.9
 joblib>=1.3
+"""
+
+REQUIREMENTS_ONLINE = REQUIREMENTS + """scikit-learn==1.9.1
+lightgbm==4.7.0
+xgboost-cpu==3.5.0
+vercel>=0.13
 """
 
 VERCELIGNORE = """FRONT/node_modules
@@ -146,7 +230,85 @@ def data_summary(company_dir: Path) -> dict:
     return out
 
 
+def clear_out() -> None:
+    """Bersihkan isi lama _vercel_deploy, pertahankan .vercel (penanda proyek Vercel)."""
+    OUT.mkdir(exist_ok=True)
+    for item in OUT.iterdir():
+        if item.name == ".vercel":
+            continue
+        shutil.rmtree(item) if item.is_dir() else item.unlink()
+
+
+def copy_secret() -> None:
+    # kunci tanda tangan token login: sama untuk semua instance, disimpan di .vercel (tidak ikut di-upload)
+    secret_src = ROOT / "BACKEND" / "public_demo_secret.txt"
+    keep = OUT / ".vercel" / "public_demo_secret.txt"
+    if not secret_src.exists():
+        if not keep.exists():
+            import secrets
+            keep.parent.mkdir(exist_ok=True)
+            keep.write_text(secrets.token_urlsafe(48), encoding="utf-8")
+        secret_src = keep
+    shutil.copy2(secret_src, OUT / "BACKEND" / "public_demo_secret.txt")
+
+
+def make_template(src: Path, dst: Path) -> None:
+    """Salin struktur tabel (tanpa isi) dari hasil.duckdb: dipakai sampai ada perusahaan aktif."""
+    import duckdb
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists():
+        dst.unlink()
+    con = duckdb.connect(str(dst))
+    try:
+        con.execute(f"ATTACH '{src.as_posix()}' AS src (READ_ONLY)")
+        tables = [r[0] for r in con.execute(
+            "SELECT table_name FROM duckdb_tables() WHERE database_name = 'src' AND schema_name = 'main'").fetchall()]
+        for t in tables:
+            con.execute(f'CREATE TABLE "{t}" AS SELECT * FROM src.main."{t}" LIMIT 0')
+        views = con.execute("SELECT view_name, sql FROM duckdb_views() WHERE database_name = 'src' "
+                            "AND schema_name = 'main' AND NOT internal").fetchall()
+        con.execute("DETACH src")
+        for _, sql in views:
+            try:
+                con.execute(sql)
+            except Exception:
+                pass
+    finally:
+        con.close()
+
+
+def main_online() -> int:
+    src_db = ROOT / "hasil.duckdb"
+    if not src_db.exists():
+        print("GAGAL: hasil.duckdb tidak ditemukan di folder aplikasi (dipakai untuk struktur tabel).")
+        return 1
+    clear_out()
+    print("Menyalin BACKEND dan FRONT ...")
+    copy_tree(ROOT / "BACKEND", OUT / "BACKEND")
+    copy_tree(ROOT / "FRONT", OUT / "FRONT")
+    print("Membuat database cadangan (struktur tabel saja) ...")
+    make_template(src_db, OUT / "vercel_data" / "template.duckdb")
+    vendor = Path(__file__).resolve().parent / "vercel_vendor"
+    if vendor.exists():
+        copy_tree(vendor, OUT / "vercel_vendor")
+    copy_secret()
+    print("Menulis konfigurasi Vercel (mode online: upload, retrain, inferensi aktif) ...")
+    (OUT / "api").mkdir()
+    (OUT / "api" / "index.py").write_text(API_INDEX_ONLINE, encoding="utf-8")
+    (OUT / "vercel.json").write_text(json.dumps(VERCEL_JSON, indent=2), encoding="utf-8")
+    (OUT / "requirements.txt").write_text(REQUIREMENTS_ONLINE, encoding="utf-8")
+    (OUT / ".vercelignore").write_text(VERCELIGNORE, encoding="utf-8")
+    (OUT / ".python-version").write_text("3.12\n", encoding="utf-8")
+    size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file() and ".vercel" not in p.parts) / 1e6
+    print(f"Selesai. Paket deploy: {OUT} ({size:.0f} MB)")
+    print("Catatan: data perusahaan disimpan di Vercel Blob. Pastikan Blob store sudah terhubung ke project.")
+    return 0
+
+
 def main() -> int:
+    if "--readonly" not in sys.argv[1:]:
+        return main_online()
     active_file = ADMIN / "active.json"
     if not active_file.exists():
         print("GAGAL: belum ada perusahaan aktif. Buka menu Admin > Data & Model, jalankan inferensi,")
@@ -162,12 +324,7 @@ def main() -> int:
         return 1
     company = ADMIN / cid
 
-    # bersihkan isi lama, pertahankan .vercel (penanda proyek Vercel)
-    OUT.mkdir(exist_ok=True)
-    for item in OUT.iterdir():
-        if item.name == ".vercel":
-            continue
-        shutil.rmtree(item) if item.is_dir() else item.unlink()
+    clear_out()
 
     print("Menyalin BACKEND dan FRONT ...")
     copy_tree(ROOT / "BACKEND", OUT / "BACKEND")
@@ -201,16 +358,7 @@ def main() -> int:
     (dst_admin / "active.json").write_text(json.dumps(latest, indent=2, ensure_ascii=False), encoding="utf-8")
     (dst_co / "data_summary.json").write_text(json.dumps(data_summary(company), indent=2), encoding="utf-8")
 
-    # kunci tanda tangan token login: sama untuk semua instance, disimpan di .vercel (tidak ikut di-upload)
-    secret_src = ROOT / "BACKEND" / "public_demo_secret.txt"
-    keep = OUT / ".vercel" / "public_demo_secret.txt"
-    if not secret_src.exists():
-        if not keep.exists():
-            import secrets
-            keep.parent.mkdir(exist_ok=True)
-            keep.write_text(secrets.token_urlsafe(48), encoding="utf-8")
-        secret_src = keep
-    shutil.copy2(secret_src, OUT / "BACKEND" / "public_demo_secret.txt")
+    copy_secret()
 
     print("Menulis konfigurasi Vercel ...")
     (OUT / "api").mkdir()
