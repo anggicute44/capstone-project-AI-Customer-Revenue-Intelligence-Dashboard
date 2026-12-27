@@ -177,10 +177,16 @@ def main() -> int:
     dst_admin = OUT / "vercel_data" / "admin_data"
     dst_co = dst_admin / cid
     dst_co.mkdir(parents=True)
-    for name in ("company.json", "config.json", "config_history.json", "audit.jsonl", "uploads.json", "registry.json",
-                 "inference.json"):
+    for name in ("company.json", "config.json", "config_history.json", "registry.json", "inference.json"):
         if (company / name).exists():
             shutil.copy2(company / name, dst_co / name)
+    # Versi online tidak menampilkan riwayat upload: uploads.json dikosongkan dan kejadian upload
+    # dibuang dari audit log. Data lokal di laptop tidak diubah.
+    (dst_co / "uploads.json").write_text("[]", encoding="utf-8")
+    if (company / "audit.jsonl").exists():
+        keep_lines = [ln for ln in (company / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+                      if ln.strip() and '"DATA_UPLOADED"' not in ln and '"DATA_REJECTED"' not in ln]
+        (dst_co / "audit.jsonl").write_text("\n".join(keep_lines) + ("\n" if keep_lines else ""), encoding="utf-8")
     for sub in ("models", "outputs"):
         if (company / sub).exists():
             copy_tree(company / sub, dst_co / sub)
