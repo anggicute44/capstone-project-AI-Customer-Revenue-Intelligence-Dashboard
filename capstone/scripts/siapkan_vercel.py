@@ -102,6 +102,9 @@ os.environ.setdefault("VTEKI_SKIP_TEAM_IMPORT", "true")
 os.environ.setdefault("VTEKI_SKIP_CHURN_UPDATE", "true")
 os.environ["VTEKI_ADMIN_DATA"] = str(ADMIN_DATA)
 os.environ.setdefault("VTEKI_BLOB_SYNC", "true")
+# Database alur kerja (daftar dari CRM, campaign, persetujuan) ikut disimpan permanen lewat Blob.
+os.environ.setdefault("VTEKI_WORKFLOW_DB_PATH", str(ADMIN_DATA / "_workflow" / "decision_workflow.sqlite3"))
+os.environ.setdefault("VTEKI_IDENTITY_DB_PATH", str(ADMIN_DATA / "_workflow" / "customer_identity.sqlite3"))
 os.environ.setdefault(
     "VTEKI_CORS_ORIGINS",
     "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,"

@@ -2,7 +2,8 @@
 
 Vercel tidak punya disk permanen: file yang ditulis fungsi hilang saat instance berhenti.
 Modul ini menyalin perubahan folder admin_data (data upload, model, hasil, database dashboard,
-perusahaan aktif) ke Vercel Blob, lalu menariknya kembali di instance lain.
+perusahaan aktif) ke Vercel Blob, lalu menariknya kembali di instance lain. Database alur kerja campaign (SQLite: daftar pelanggan
+berisiko dari CRM, campaign, persetujuan, hasil) juga diletakkan di folder ini (_workflow/).
 
 Cara kerja:
 - Setiap versi file disimpan dengan nama unik:  <PREFIX>files/<path>@<id>  (tidak pernah ditimpa,
@@ -11,7 +12,7 @@ Cara kerja:
   Manifest terbaru = nama terbesar.
 - Sebelum request diproses: tarik manifest terbaru (dibatasi tiap beberapa detik untuk request baca),
   unduh file yang versinya berbeda.
-- Setelah request tulis (POST/PUT/PATCH/DELETE ke /api/admin): bandingkan isi folder dengan sebelum
+- Setelah request tulis (POST/PUT/PATCH/DELETE ke /api/admin, /api/workflow, /api/crm, /api/governance): bandingkan isi folder dengan sebelum
   request, unggah file yang berubah, tulis manifest baru. Respons baru dikirim setelah tersimpan.
 
 Aktif bila VTEKI_BLOB_SYNC=true dan kredensial Vercel Blob tersedia (BLOB_READ_WRITE_TOKEN atau
@@ -137,7 +138,8 @@ def snapshot() -> dict[str, tuple[int, int]]:
             continue
         rel = p.relative_to(root).as_posix()
         top = rel.split("/", 1)[0]
-        if rel == STATE_NAME or top in SKIP_TOP or top.startswith("tmp") or "/tmp" in rel:
+        if (rel == STATE_NAME or top in SKIP_TOP or top.startswith("tmp") or "/tmp" in rel
+                or rel.endswith(("-journal", "-wal", "-shm", ".blobtmp"))):
             continue
         st = p.stat()
         out[rel] = (st.st_size, st.st_mtime_ns)
@@ -260,6 +262,8 @@ def _clear_app_caches() -> None:
 # ----------------------------------------------------------------------------- ASGI middleware
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# Bagian yang datanya disimpan di folder admin_data (termasuk database alur kerja campaign).
+SYNC_PREFIXES = ("/api/admin", "/api/workflow", "/api/crm", "/api/governance")
 
 
 class BlobSyncMiddleware:
@@ -273,7 +277,7 @@ class BlobSyncMiddleware:
 
         path = scope.get("path", "")
         method = scope.get("method", "GET")
-        admin = path.startswith("/api/admin")
+        admin = path.startswith(SYNC_PREFIXES)
         writes = admin and method in WRITE_METHODS
         try:
             await anyio.to_thread.run_sync(pull, admin)
