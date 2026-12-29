@@ -1,0 +1,97 @@
+product_id,product_name,category,unit_price,is_active
+P01001,Brightening Serum Vitamin C 30ml,Skincare,372000.0,False
+P01002,Hydrating Toner 150ml,Skincare,220000.0,True
+P01003,Gentle Facial Wash 100ml,Skincare,320000.0,True
+P01004,Sunscreen SPF50 PA++++ 50ml,Skincare,247000.0,True
+P01005,Moisturizer Gel Ceramide 50g,Skincare,287000.0,True
+P01006,Night Cream Retinol 30g,Skincare,316000.0,True
+P01007,Acne Spot Treatment 15ml,Skincare,214000.0,True
+P01008,Clay Mask Charcoal 100g,Skincare,411000.0,True
+P01009,Eye Cream Peptide 15ml,Skincare,156000.0,True
+P01010,Micellar Water 200ml,Skincare,101000.0,True
+P01011,Exfoliating Toner AHA BHA 150ml,Skincare,334000.0,True
+P01012,Essence Niacinamide 100ml,Skincare,438000.0,True
+P02001,Shampoo Anti Ketombe 340ml,Haircare,187000.0,True
+P02002,Conditioner Smooth & Shine 340ml,Haircare,218000.0,True
+P02003,Hair Mask Keratin 200g,Haircare,119000.0,True
+P02004,Hair Serum Argan Oil 60ml,Haircare,213000.0,True
+P02005,Hair Tonic Anti Rontok 150ml,Haircare,115000.0,True
+P02006,Dry Shampoo 150ml,Haircare,87000.0,True
+P02007,Shampoo Color Protect 250ml,Haircare,61000.0,True
+P02008,Leave-in Conditioner 100ml,Haircare,186000.0,True
+P02009,Scalp Scrub 200g,Haircare,208000.0,True
+P02010,Hair Vitamin Capsule 50 pcs,Haircare,168000.0,False
+P02011,Heat Protectant Spray 120ml,Haircare,187000.0,True
+P02012,Hair Oil Kemiri 100ml,Haircare,167000.0,True
+P03001,Cushion Foundation SPF35,Makeup,335000.0,True
+P03002,Lip Cream Matte,Makeup,88000.0,True
+P03003,Mascara Waterproof,Makeup,161000.0,True
+P03004,Eyeliner Pen Hitam,Makeup,243000.0,True
+P03005,Loose Powder Translucent,Makeup,276000.0,True
+P03006,Blush On Peach,Makeup,322000.0,True
+P03007,Pensil Alis,Makeup,77000.0,False
+P03008,Lip Tint Velvet,Makeup,213000.0,True
+P03009,Concealer Liquid,Makeup,225000.0,True
+P03010,Eyeshadow Palette 9 Warna,Makeup,286000.0,True
+P03011,Setting Spray 100ml,Makeup,188000.0,True
+P03012,Makeup Remover Balm,Makeup,265000.0,True
+P04001,Body Lotion Brightening 250ml,Body Care,166000.0,True
+P04002,Body Wash Shea Butter 400ml,Body Care,115000.0,True
+P04003,Body Scrub Kopi 200g,Body Care,60000.0,True
+P04004,Hand Cream 50ml,Body Care,116000.0,True
+P04005,Deodorant Roll On 50ml,Body Care,92000.0,True
+P04006,Body Mist Floral 100ml,Body Care,72000.0,True
+P04007,Body Butter 200g,Body Care,163000.0,True
+P04008,Foot Cream 75g,Body Care,112000.0,True
+P04009,Bath Salt Lavender 300g,Body Care,136000.0,True
+P04010,Body Serum Niacinamide 100ml,Body Care,58000.0,True
+P04011,Sabun Batang Susu Kambing,Body Care,51000.0,True
+P04012,Lip Balm SPF15,Body Care,96000.0,True
+P05001,Facial Basic Cleansing,Facial Treatment,759000.0,False
+P05002,Facial Acne Treatment,Facial Treatment,569000.0,True
+P05003,Facial Brightening Glow,Facial Treatment,622000.0,True
+P05004,Facial Hydrating Oxygen,Facial Treatment,424000.0,True
+P05005,Chemical Peeling Ringan,Facial Treatment,588000.0,True
+P05006,Microdermabrasion,Facial Treatment,264000.0,True
+P05007,Facial Anti Aging,Facial Treatment,833000.0,True
+P05008,Facial Gold Premium,Facial Treatment,610000.0,False
+P05009,Derma Light Therapy,Facial Treatment,433000.0,True
+P05010,Ekstraksi Komedo,Facial Treatment,723000.0,True
+P05011,Facial Pria Deep Clean,Facial Treatment,320000.0,True
+P05012,Facial Detox Charcoal,Facial Treatment,400000.0,True
+P06001,Massage Tradisional 60 Menit,Spa & Massage,341000.0,True
+P06002,Aromatherapy Massage 90 Menit,Spa & Massage,291000.0,True
+P06003,Hot Stone Massage,Spa & Massage,746000.0,True
+P06004,Refleksi Kaki 45 Menit,Spa & Massage,612000.0,True
+P06005,Body Scrub & Mask Spa,Spa & Massage,691000.0,True
+P06006,Lulur Tradisional,Spa & Massage,374000.0,True
+P06007,Back Massage 30 Menit,Spa & Massage,564000.0,True
+P06008,Paket Spa Pengantin,Spa & Massage,252000.0,True
+P06009,Massage Ibu Hamil,Spa & Massage,344000.0,True
+P06010,Ear Candle,Spa & Massage,333000.0,False
+P06011,Paket Couple Spa,Spa & Massage,284000.0,True
+P06012,Totok Wajah,Spa & Massage,530000.0,True
+P07001,Potong Rambut Wanita,Hair Treatment,156000.0,True
+P07002,Potong Rambut Pria,Hair Treatment,209000.0,True
+P07003,Creambath,Hair Treatment,205000.0,True
+P07004,Hair Spa Premium,Hair Treatment,462000.0,True
+P07005,Smoothing,Hair Treatment,240000.0,True
+P07006,Coloring Full,Hair Treatment,472000.0,True
+P07007,Highlight Rambut,Hair Treatment,209000.0,False
+P07008,Keratin Treatment,Hair Treatment,329000.0,True
+P07009,Hair Mask Treatment,Hair Treatment,370000.0,True
+P07010,Blow Dry Styling,Hair Treatment,580000.0,True
+P07011,Perming,Hair Treatment,566000.0,True
+P07012,Hair Botox,Hair Treatment,435000.0,False
+P08001,Manicure Basic,Nail Care,113000.0,True
+P08002,Pedicure Basic,Nail Care,257000.0,True
+P08003,Gel Polish Tangan,Nail Care,201000.0,True
+P08004,Gel Polish Kaki,Nail Care,272000.0,True
+P08005,Nail Art Simple,Nail Care,177000.0,True
+P08006,Nail Extension,Nail Care,179000.0,True
+P08007,Remove Gel,Nail Care,272000.0,True
+P08008,Spa Manicure,Nail Care,142000.0,True
+P08009,Spa Pedicure,Nail Care,247000.0,True
+P08010,Paket Mani-Pedi,Nail Care,112000.0,True
+P08011,Nail Repair,Nail Care,121000.0,True
+P08012,Cat Kuku Biasa,Nail Care,155000.0,True

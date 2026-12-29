@@ -1,0 +1,151 @@
+customer_id,full_name,gender,birth_date,city,phone,email,registration_date,membership_tier,marketing_consent,preferred_channel
+PTN-C021973,Intan Safitri Ramadhan,F,1985-04-07,Bandung,628138321115,intan.ramadhan38@example.com,2026-07-19,Silver,False,WHATSAPP
+PTN-C048542,Bunga Rahayu Marpaung,F,2005-02-01,Yogyakarta,628790220426,bunga.marpaung685@example.com,2026-07-16,Gold,True,WHATSAPP
+PTN-C047038,Erik Wira Sitompul,M,1993-03-20,Malang,628151740145,erik.sitompul178@example.com,2026-08-29,Basic,True,WHATSAPP
+PTN-C026015,Wulan Nur Firmansyah,F,2004-01-07,Medan,628943933332,wulan.firmansyah92@example.com,2026-09-17,Basic,False,EMAIL
+PTN-C005737,Gilang Kurniawan Adiputra,M,1992-02-17,Medan,628186404212,gilang.adiputra751@example.com,2026-08-18,Basic,True,WHATSAPP
+PTN-C037569,Utari Marpaung,F,1975-02-12,Surabaya,628955119592,utari.marpaung679@example.com,2026-07-28,Platinum,True,WHATSAPP
+PTN-C013463,Oki Aditya Susanto,M,1990-06-23,Jakarta Barat,628151963513,oki.susanto501@example.com,2026-07-14,Silver,False,WHATSAPP
+PTN-C028741,Yoga Adi Sitepu,M,1977-02-11,Semarang,628288453508,yoga.sitepu824@example.com,2026-08-18,Basic,True,WHATSAPP
+PTN-C017651,Taufik Wibisono Siregar,M,1994-02-07,Denpasar,628122598650,taufik.siregar701@example.com,2026-07-08,Basic,True,WHATSAPP
+PTN-C021088,Fitri Nur Napitupulu,F,1972-11-03,Semarang,628194806973,fitri.napitupulu150@example.com,2026-08-16,Basic,True,WHATSAPP
+PTN-C026814,Ira Handayani Salim,F,1986-03-08,Surabaya,628969921874,ira.salim891@example.com,2026-07-25,Silver,True,SMS
+PTN-C000807,Eka Wulandari Marpaung,F,1990-11-30,Semarang,628293296967,eka.marpaung806@example.com,2026-07-31,Basic,True,WHATSAPP
+PTN-C030076,Melati Amalia Halim,F,1998-04-20,Yogyakarta,628977502053,melati.halim165@example.com,2026-09-13,Silver,False,PUSH
+PTN-C036598,Aulia Natalia Pangaribuan,F,1996-08-29,Solo,628970688128,aulia.pangaribuan705@example.com,2026-07-04,Basic,True,WHATSAPP
+PTN-C028632,Indra Pratama Hakim,M,2006-12-18,Denpasar,628775636959,indra.hakim715@example.com,2026-08-20,Silver,True,PUSH
+PTN-C002906,Elisa Situmorang,F,1982-01-06,Malang,628712174117,elisa.situmorang911@example.com,2026-07-12,Silver,True,EMAIL
+PTN-C036853,Aldi Dimas Kurniawan,M,1999-09-15,Solo,628784139861,aldi.kurniawan960@example.com,2026-07-21,Silver,False,WHATSAPP
+PTN-C026867,Widya Sekar Hakim,F,1981-05-18,Solo,628240670204,widya.hakim944@example.com,2026-08-19,Silver,True,EMAIL
+PTN-C027945,Intan Pertiwi Wibowo,F,1994-09-03,Bandung,8926876335,intan.wibowo28@example.com,2026-09-06,Platinum,True,EMAIL
+PTN-C005301,Eko Ramadhan Panjaitan,M,1988-01-10,Malang,8799533863,eko.panjaitan315@example.com,2026-07-11,Basic,False,EMAIL
+PTN-C013460,Ilham Sihombing,M,2004-08-07,Jakarta Selatan,628516324026,ilham.sihombing498@example.com,2026-08-15,Basic,True,PUSH
+PTN-C010528,Puspa Kusuma Purba,F,1984-06-21,Malang,628517713342,puspa.purba557@example.com,2026-08-16,Platinum,True,SMS
+PTN-C041419,Nadia Batubara,F,1983-07-02,Yogyakarta,628590016352,nadia.batubara541@example.com,2026-07-08,Basic,True,PUSH
+PTN-C036153,Krisna Santoso,M,1984-11-02,Solo,628110460597,krisna.santoso260@example.com,2026-07-11,Silver,True,EMAIL
+PTN-C006722,Juwita Fadhila Darmawan,F,2004-10-19,Semarang,628749205708,juwita.darmawan739@example.com,2026-08-07,Silver,True,WHATSAPP
+PTN-C016478,Yusuf Agung Marpaung,M,1982-12-05,Solo,628747046913,yusuf.marpaung525@example.com,2026-08-25,Silver,True,SMS
+PTN-C013771,Yusuf Ramadhan Lubis,M,1990-05-03,Bandung,628555457312,yusuf.lubis809@example.com,2026-07-02,Basic,True,WHATSAPP
+PTN-C041729,Yohanes Mulya Wibowo,M,1970-02-08,Jakarta Selatan,8548645794,yohanes.wibowo851@example.com,2026-07-30,Gold,True,WHATSAPP
+PTN-C028122,Tri Nugraha Pangaribuan,M,1998-08-03,Jakarta Selatan,628254537529,tri.pangaribuan205@example.com,2026-07-09,Silver,True,WHATSAPP
+PTN-C017386,Nur Utami Wahyudi,F,1990-06-26,Jakarta Selatan,628211033214,nur.wahyudi436@example.com,2026-08-16,Gold,True,EMAIL
+PTN-C002882,Bima Arya Ramadhan,M,1971-04-22,Surabaya,628998014674,bima.ramadhan887@example.com,2026-07-13,Basic,True,EMAIL
+PTN-C042643,Putri Indah Matondang,F,1997-06-03,Denpasar,628541739628,putri.matondang768@example.com,2026-07-13,Silver,True,PUSH
+PTN-C044412,Amelia Kurnia Hartono,F,1980-12-03,Medan,628227804233,amelia.hartono543@example.com,2026-07-20,Silver,False,WHATSAPP
+PTN-C020449,Hesti Fadhila Firmansyah,F,1980-11-02,Medan,628186095365,hesti.firmansyah508@example.com,2026-07-03,Gold,True,WHATSAPP
+PTN-C006000,Hana Puspita Daulay,F,1989-12-30,Denpasar,628165969093,hana.daulay17@example.com,2026-07-12,Basic,False,WHATSAPP
+PTN-C023463,Dinda Septiani Rangkuti,F,1990-08-07,Denpasar,628964483977,dinda.rangkuti531@example.com,2026-07-01,Silver,True,WHATSAPP
+PTN-C002382,Aldi Yudha Hidayat,M,1979-03-10,Malang,628273459171,aldi.hidayat387@example.com,2026-07-14,Basic,True,EMAIL
+PTN-C014330,Olivia Amalia Pratama,F,1974-11-20,Surabaya,8135493533,olivia.pratama371@example.com,2026-09-07,Silver,True,PUSH
+PTN-C029482,Umar Dimas Simanjuntak,M,1970-11-17,Solo,628517637536,umar.simanjuntak568@example.com,2026-08-24,Basic,False,WHATSAPP
+PTN-C044506,Olivia Wahyuni Silalahi,F,1968-02-07,Solo,628172595588,olivia.silalahi637@example.com,2026-07-24,Basic,True,WHATSAPP
+PTN-C006844,Hendra Rahmat Pangaribuan,M,1982-08-01,Jakarta Selatan,628244192319,hendra.pangaribuan861@example.com,2026-08-10,Gold,False,WHATSAPP
+PTN-C041579,Vino Galang Harahap,M,2005-10-16,Surabaya,628988253176,vino.harahap701@example.com,2026-09-11,Silver,True,EMAIL
+PTN-C049282,Vina Natalia Effendi,F,1994-09-13,Solo,628570224590,vina.effendi428@example.com,2026-08-28,Platinum,True,WHATSAPP
+PTN-C007486,Bayu Setiawan,M,2000-03-04,Yogyakarta,628950265692,bayu.setiawan506@example.com,2026-07-18,Basic,True,WHATSAPP
+PTN-C033124,Ika Febriani Wibowo,F,1971-08-19,Jakarta Selatan,628726837491,ika.wibowo222@example.com,2026-08-16,Basic,True,SMS
+PTN-C003469,Andi Agung Hutapea,M,1979-05-15,Jakarta Selatan,628713153818,andi.hutapea477@example.com,2026-08-27,Silver,False,WHATSAPP
+PTN-C005869,Rahma Kurnia Darmawan,F,1973-08-17,Solo,628155451516,rahma.darmawan883@example.com,2026-07-07,Gold,True,WHATSAPP
+PTN-C015838,Kartika Rosalina Sembiring,F,1979-09-29,Malang,628977980445,kartika.sembiring882@example.com,2026-08-17,Silver,True,EMAIL
+PTN-C021678,Elisa Novita Mahendra,F,1978-09-02,Bandung,628595202174,elisa.mahendra740@example.com,2026-07-15,Silver,False,EMAIL
+PTN-C010982,Erna Melinda Nugroho,F,1982-09-18,Solo,628972914718,erna.nugroho14@example.com,2026-09-09,Basic,True,PUSH
+PTN-C013865,Anisa Fadhila Saragih,F,1971-04-29,Denpasar,628146451730,anisa.saragih903@example.com,2026-08-31,Silver,True,WHATSAPP
+PTN-C024149,Wawan Dwi Syahputra,M,1992-10-23,Jakarta Selatan,628796785293,wawan.syahputra220@example.com,2026-09-17,Basic,True,EMAIL
+PTN-C009775,Nabila Kurnia Sinaga,F,1971-04-24,Jakarta Barat,628134766043,nabila.sinaga801@example.com,2026-08-07,Platinum,True,PUSH
+PTN-C045203,Indah Utami Sanjaya,F,1983-10-05,Jakarta Barat,628191510484,indah.sanjaya337@example.com,2026-07-12,Basic,True,WHATSAPP
+PTN-C038051,Wahyu Dwi Silalahi,M,1977-04-30,Malang,628784677204,wahyu.silalahi164@example.com,2026-07-24,Basic,True,PUSH
+PTN-C029575,Citra Yulianti Wardhana,F,1982-10-02,Semarang,628971623451,citra.wardhana661@example.com,2026-08-30,Basic,True,WHATSAPP
+PTN-C043765,Nabila Mawar Napitupulu,F,1971-03-04,Yogyakarta,628130640890,nabila.napitupulu893@example.com,2026-08-29,Basic,True,EMAIL
+PTN-C049675,Juwita Maharani Manurung,F,1976-12-04,Malang,628767887941,juwita.manurung821@example.com,2026-09-10,Basic,True,EMAIL
+PTN-C012527,Della Laksana,F,2002-10-14,Solo,628586242900,della.laksana562@example.com,2026-08-29,Basic,False,WHATSAPP
+PTN-C024076,Salsa Maharani Kusuma,F,1995-04-15,Malang,628942178262,salsa.kusuma147@example.com,2026-08-22,Silver,True,WHATSAPP
+PTN-C049704,Arief Bayu Silalahi,M,1986-12-09,Jakarta Barat,628539621967,arief.silalahi850@example.com,2026-07-20,Gold,True,EMAIL
+PTN-C002790,Putri Rosalina Manurung,F,2005-05-25,Jakarta Selatan,628234462369,putri.manurung795@example.com,2026-09-16,Platinum,True,EMAIL
+PTN-C041864,Nadia Wulandari Kusuma,F,1968-02-12,Denpasar,628555008030,nadia.kusuma986@example.com,2026-09-11,Silver,True,PUSH
+PTN-C003947,Bella Yulianti Wijaya,F,1986-01-29,Jakarta Selatan,628229407252,bella.wijaya955@example.com,2026-07-20,Basic,True,PUSH
+PTN-C033533,Ratna Wulandari Nugroho,F,1991-07-21,Jakarta Selatan,628293999656,ratna.nugroho631@example.com,2026-07-31,Silver,True,PUSH
+PTN-C002371,Elisa Rahayu Rahman,F,1988-07-16,Bandung,628733011515,elisa.rahman376@example.com,2026-07-01,Silver,True,PUSH
+PTN-C020438,Dewi Utami Gunawan,F,1979-01-01,Solo,628227673289,dewi.gunawan497@example.com,2026-07-09,Gold,False,EMAIL
+PTN-C011113,Putu Nur Kurniawan,M,1992-03-29,Surabaya,628231406770,putu.kurniawan145@example.com,2026-08-31,Gold,True,EMAIL
+PTN-C046577,Ira Cahyani Salim,F,2005-12-17,Malang,628961831296,ira.salim714@example.com,2026-07-31,Silver,True,SMS
+PTN-C021357,Cahya Putri Hendrawan,F,2005-01-06,Semarang,628174655904,cahya.hendrawan419@example.com,2026-07-14,Gold,True,PUSH
+PTN-C021420,Dinda Mawar Napitupulu,F,1968-10-08,Malang,628930633820,dinda.napitupulu482@example.com,2026-09-12,Gold,False,EMAIL
+PTN-C041427,Dimas Nugraha Hutapea,M,1985-06-25,Malang,628581629527,dimas.hutapea549@example.com,2026-09-01,Silver,True,EMAIL
+PTN-C045407,Putri Wahyuni Rangkuti,F,1992-06-09,Jakarta Barat,8590506359,putri.rangkuti541@example.com,2026-09-01,Gold,True,WHATSAPP
+PTN-C009564,Panca Rahayu Pangaribuan,F,1981-12-17,Malang,628573649839,panca.pangaribuan590@example.com,2026-07-10,Silver,True,WHATSAPP
+PTN-C043719,Wawan Yudha Rahman,M,1980-04-17,Semarang,628989956109,wawan.rahman847@example.com,2026-07-03,Gold,True,EMAIL
+PTN-C007627,Rahma Permata Lumbantobing,F,2006-10-05,Medan,628295443480,rahma.lumbantobing647@example.com,2026-08-13,Platinum,True,EMAIL
+PTN-C025124,Ratna Febriani Setiawan,F,1973-04-24,Semarang,628545591952,ratna.setiawan198@example.com,2026-07-02,Silver,True,WHATSAPP
+PTN-C005162,Indra Hadi Matondang,M,2001-07-18,Surabaya,8721788647,,2026-07-20,Platinum,False,WHATSAPP
+PTN-C048721,Teguh Maulana Hidayat,M,1972-07-29,Medan,628173718753,teguh.hidayat864@example.com,2026-07-03,Gold,True,WHATSAPP
+PTN-C013955,Wulan Kurnia Utami,F,2002-11-26,Surabaya,628148003214,wulan.utami993@example.com,2026-09-10,Basic,True,PUSH
+PTN-C045674,Qori Rahayu Pangaribuan,F,1972-05-04,Solo,628950802412,qori.pangaribuan808@example.com,2026-08-12,Silver,True,SMS
+PTN-C037447,Rina Yulianti Kartika,F,1972-08-14,Malang,628215917546,rina.kartika557@example.com,2026-07-12,Gold,True,PUSH
+PTN-C015047,Fajar Hadi Matondang,M,1987-07-19,Malang,8251417841,fajar.matondang91@example.com,2026-09-08,Basic,True,PUSH
+PTN-C001069,Johan Wijaya,M,1970-06-24,Jakarta Selatan,628129457165,johan.wijaya71@example.com,2026-08-16,Platinum,True,EMAIL
+PTN-C037461,Adi Pratama Effendi,M,2001-05-04,Jakarta Selatan,628223630196,adi.effendi571@example.com,2026-09-11,Silver,True,PUSH
+PTN-C000186,Hana Novita Suryadi,F,1977-10-13,Medan,628775330279,hana.suryadi185@example.com,2026-09-05,Gold,True,SMS
+PTN-C014037,Nur Cahyani Halim,F,1984-03-08,Surabaya,628754643341,nur.halim78@example.com,2026-08-04,Silver,True,WHATSAPP
+PTN-C049969,Bima Galang Hartono,M,1993-04-23,Jakarta Barat,628722375658,bima.hartono118@example.com,2026-08-27,Basic,True,WHATSAPP
+PTN-C048532,Daniel Saragih,M,2006-02-07,Denpasar,628522384557,daniel.saragih675@example.com,2026-08-17,Silver,True,EMAIL
+PTN-C001455,Zaki Pratama Lestari,M,2004-09-28,Semarang,628912662526,zaki.lestari457@example.com,2026-09-16,Silver,False,WHATSAPP
+PTN-C023664,Ferry Mulya Syahputra,M,1984-01-24,Yogyakarta,628143064436,ferry.syahputra732@example.com,2026-07-04,Silver,False,WHATSAPP
+PTN-C038967,Della Novita Prakoso,F,2004-09-14,Denpasar,628548039684,della.prakoso83@example.com,2026-08-16,Platinum,True,PUSH
+PTN-C036101,Hesti Indah Anggara,F,1979-07-08,Bandung,8131137463,hesti.anggara208@example.com,2026-08-07,Silver,True,WHATSAPP
+PTN-C040799,Nadia Nur Napitupulu,F,1969-10-09,Yogyakarta,8761852039,nadia.napitupulu918@example.com,2026-07-19,Basic,False,WHATSAPP
+PTN-C000964,Kirana Firmansyah,F,1971-08-21,Medan,628553834966,kirana.firmansyah963@example.com,2026-09-18,Basic,True,WHATSAPP
+PTN-C017531,Wawan Danu Budiman,M,1981-05-09,Medan,628975603779,wawan.budiman581@example.com,2026-07-21,Silver,True,EMAIL
+PTN-C022995,Samuel Prakoso,M,1988-07-04,Bandung,628552939427,samuel.prakoso63@example.com,2026-09-07,Basic,True,EMAIL
+PTN-C001007,Della Wahyuni Panjaitan,F,2006-11-22,Surabaya,628537233382,della.panjaitan9@example.com,2026-09-10,Basic,True,EMAIL
+PTN-C025286,Kezia Indah Setiawan,F,2005-03-26,Jakarta Selatan,628244719783,kezia.setiawan360@example.com,2026-08-09,Silver,True,EMAIL
+PTN-C036587,Fikri Rizki Anggara,M,1995-03-07,Bandung,628283969789,fikri.anggara694@example.com,2026-08-18,Basic,False,WHATSAPP
+PTN-C000309,Fikri Bayu Simbolon,M,1993-12-26,Bandung,628217964067,fikri.simbolon308@example.com,2026-08-29,Basic,False,WHATSAPP
+PTN-C009123,Farah Rahayu Wardhana,F,1988-01-29,Medan,8916226764,farah.wardhana149@example.com,2026-07-26,Silver,False,WHATSAPP
+PTN-C037280,Amelia Nur Wardhana,F,2001-07-27,Yogyakarta,628156229136,amelia.wardhana390@example.com,2026-08-06,Basic,True,PUSH
+PTN-C038575,Zahra Septiani Nugroho,F,1979-03-11,Yogyakarta,628132300923,zahra.nugroho688@example.com,2026-09-03,Basic,True,PUSH
+PTN-C027016,Kartika Rosalina Pohan,F,2003-06-10,Jakarta Selatan,628290234057,kartika.pohan96@example.com,2026-09-02,Silver,True,WHATSAPP
+PTN-C004631,Wulan Lestari Santoso,F,1980-02-28,Malang,628799296344,wulan.santoso642@example.com,2026-07-10,Silver,True,PUSH
+PTN-C039833,Sinta Permana,F,1986-04-15,Denpasar,628548255028,sinta.permana949@example.com,2026-09-02,Silver,True,WHATSAPP
+PTN-C018560,Febri Ayu Kartika,F,1971-08-07,Yogyakarta,628120731246,febri.kartika613@example.com,2026-08-20,Silver,True,EMAIL
+PTN-C035370,Sari Utami Darmawan,F,1983-09-18,Solo,628137924802,sari.darmawan474@example.com,2026-08-30,Gold,True,WHATSAPP
+PTN-C003533,Ferry Rahmat Nasution,M,1970-03-11,Medan,628599789322,ferry.nasution541@example.com,2026-09-02,Basic,False,WHATSAPP
+PTN-C011486,Tiara Ayu Firmansyah,F,1991-12-17,Jakarta Selatan,628782258500,tiara.firmansyah518@example.com,2026-07-08,Platinum,True,WHATSAPP
+PTN-C019129,Diah Mawar Effendi,F,1983-06-29,Bandung,8275214221,diah.effendi185@example.com,2026-07-28,Basic,True,WHATSAPP
+PTN-C022680,Ratna Sekar Sihombing,F,1967-06-29,Yogyakarta,628161774114,ratna.sihombing745@example.com,2026-07-17,Basic,True,WHATSAPP
+PTN-C047780,Wawan Prasetyo Budiman,M,2004-01-06,Surabaya,628977564767,wawan.budiman920@example.com,2026-08-13,Silver,True,WHATSAPP
+PTN-C002730,Sinta Wahyuni Panjaitan,F,1967-02-25,Surabaya,628519486295,sinta.panjaitan735@example.com,2026-09-14,Basic,False,WHATSAPP
+PTN-C024322,Pandu Nur Nugroho,M,1975-01-02,Medan,628185383804,pandu.nugroho393@example.com,2026-07-08,Silver,True,WHATSAPP
+PTN-C045916,Irfan Bayu Hakim,M,2003-03-29,Jakarta Selatan,628237404288,irfan.hakim53@example.com,2026-07-09,Basic,True,WHATSAPP
+PTN-C004882,Rafi Ilham Anggara,M,1999-10-05,Surabaya,628158165431,rafi.anggara893@example.com,2026-08-23,Basic,True,EMAIL
+PTN-C037821,Reza Tri Adiputra,M,1971-08-07,Surabaya,628120209187,reza.adiputra931@example.com,2026-09-02,Basic,True,PUSH
+PTN-C048537,Ratna Pertiwi Hendrawan,F,2006-02-01,Solo,628283796782,ratna.hendrawan680@example.com,2026-09-06,Silver,True,WHATSAPP
+PTN-C036257,Nur Melinda Daulay,F,2002-10-16,Surabaya,628252910377,nur.daulay364@example.com,2026-08-20,Basic,False,WHATSAPP
+PTN-C003581,Novi Suryadi,F,1981-01-27,Semarang,628547476283,novi.suryadi589@example.com,2026-07-05,Platinum,False,EMAIL
+PTN-C036305,Ilham Septian Kusuma,M,1993-10-06,Malang,628927037107,ilham.kusuma412@example.com,2026-08-27,Silver,True,WHATSAPP
+PTN-C024387,Candra Suryadi,M,1990-02-09,Solo,628198678523,candra.suryadi458@example.com,2026-09-16,Basic,True,WHATSAPP
+PTN-C010043,Diah Kurnia Tanoto,F,1971-05-08,Jakarta Selatan,628522357437,diah.tanoto72@example.com,2026-09-14,Basic,True,EMAIL
+PTN-C014592,Bayu Hendra Anggara,M,2004-01-06,Yogyakarta,628975035886,bayu.anggara633@example.com,2026-07-08,Basic,False,WHATSAPP
+PTN-C024455,Galih Hendrawan,M,1977-09-06,Malang,628559124703,galih.hendrawan526@example.com,2026-09-14,Platinum,False,PUSH
+PTN-C033494,Selvi Mawar Santoso,F,1995-05-12,Jakarta Selatan,628787125613,selvi.santoso592@example.com,2026-07-21,Gold,True,WHATSAPP
+PTN-C005812,Gilang Sinaga,M,1999-12-01,Yogyakarta,8198829422,gilang.sinaga826@example.com,2026-08-15,Silver,True,WHATSAPP
+PTN-C039386,Amelia Putri Sembiring,F,1988-11-22,Semarang,8729464441,amelia.sembiring502@example.com,2026-08-06,Silver,True,WHATSAPP
+PTN-C015615,Rudi Maulana Haryanto,M,1990-06-16,Denpasar,628272347662,rudi.haryanto659@example.com,2026-07-02,Silver,True,WHATSAPP
+PTN-C023937,Krisna Kartika,M,1983-03-24,Solo,8116176695,krisna.kartika8@example.com,2026-08-18,Basic,True,WHATSAPP
+PTN-C037555,Rizky Nur Tanjung,M,1985-10-04,Semarang,628718408761,rizky.tanjung665@example.com,2026-08-18,Basic,True,SMS
+PTN-C025276,Galih Matondang,M,1974-12-20,Malang,628981179628,galih.matondang350@example.com,2026-07-31,Platinum,True,EMAIL
+PTN-C005058,Juwita Wulandari Saragih,F,1981-11-12,Jakarta Barat,628290293359,juwita.saragih72@example.com,2026-07-12,Silver,True,WHATSAPP
+PTN-C015660,Ira Septiani Darmawan,F,1978-01-10,Denpasar,628154666129,ira.darmawan704@example.com,2026-09-01,Silver,True,WHATSAPP
+PTN-C005686,Amelia Sinaga,F,1977-09-05,Jakarta Selatan,8749465457,amelia.sinaga700@example.com,2026-08-27,Silver,True,EMAIL
+PTN-C048764,Ayu Lestari,F,1983-11-24,Bandung,628573509270,ayu.lestari907@example.com,2026-08-21,Gold,True,WHATSAPP
+PTN-C049220,Wulan Puspita Pardede,F,1978-08-28,Jakarta Barat,628280489973,wulan.pardede366@example.com,2026-07-07,Basic,True,EMAIL
+PTN-C004128,Cahya Fadhila Mahendra,F,1989-10-09,Denpasar,628772852033,cahya.mahendra139@example.com,2026-09-03,Basic,True,WHATSAPP
+PTN-C032505,Fitri Fadhila Sembiring,F,1986-08-06,Jakarta Selatan,628761888125,fitri.sembiring600@example.com,2026-09-07,Platinum,True,WHATSAPP
+PTN-C044838,Sari Oktaviani Hendrawan,F,2001-01-31,Yogyakarta,628715329915,sari.hendrawan969@example.com,2026-09-16,Silver,True,WHATSAPP
+PTN-C018839,Dinda Sihombing,F,1990-12-09,Bandung,628186822048,dinda.sihombing892@example.com,2026-09-17,Gold,True,EMAIL
+PTN-C041902,Selvi Anggraini Firmansyah,F,2002-02-19,Jakarta Selatan,628567004556,selvi.firmansyah27@example.com,2026-08-14,Silver,True,SMS
+PTN-C025996,Lia Anggraini Hakim,F,1989-11-21,Jakarta Selatan,628532675052,lia.hakim73@example.com,2026-09-16,Gold,True,EMAIL
+PTN-C019189,Ricky Arya Budiman,M,1990-08-18,Jakarta Barat,628281077809,ricky.budiman245@example.com,2026-07-22,Silver,False,EMAIL
+PTN-C033861,Fajar Budi Mahendra,M,1968-06-21,Yogyakarta,628230302049,fajar.mahendra959@example.com,2026-07-11,Gold,True,EMAIL
+PTN-C033963,Nico Bayu Kusuma,M,1986-04-28,Jakarta Selatan,628930210601,nico.kusuma64@example.com,2026-08-19,Silver,True,WHATSAPP
+PTN-C025677,Ika Nur Mahendra,F,1991-11-12,Yogyakarta,628162263443,ika.mahendra751@example.com,2026-08-23,Silver,False,WHATSAPP
+PTN-C033872,Umar Cahya Laksana,M,2005-09-02,Malang,628997388400,umar.laksana970@example.com,2026-08-09,Silver,True,WHATSAPP
