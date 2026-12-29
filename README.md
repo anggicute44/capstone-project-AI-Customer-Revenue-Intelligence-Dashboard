@@ -10,7 +10,7 @@ Studi kasusnya menggunakan PT Nusantara Beauty & Wellness dengan data sintetis y
 | | |
 | :--- | :--- |
 | **Aplikasi online (Vercel)** | https://vteki-capstone-kevin.vercel.app |
-| **Laporan** | https://docs.google.com/document/d/1TVI8qyKngcL81dKe-nGRqCfxoaUcXAbCgF9KwW8oTBg/edit?usp=sharing |
+| **Laporan** | [https://docs.google.com/document/d/1TVI8qyKngcL81dKe-nGRqCfxoaUcXAbCgF9KwW8oTBg/edit?usp=sharing](https://docs.google.com/document/d/1qUeCwv-uCePcTERL4KfXNLcubGLJ76e6n9L09E4wKmI/edit?usp=sharing) |
 
 Versi online bisa dipakai penuh, termasuk upload data, retrain, dan inferensi di menu Admin. Data yang di-upload online disimpan di Vercel Blob, sehingga tidak hilang saat halaman di-refresh atau berpindah role. Karena batas server Vercel (upload sekitar 4,5 MB per kirim, proses maksimal 5 menit), gunakan **data demo kecil** untuk versi online (lihat bagian Data).
 
